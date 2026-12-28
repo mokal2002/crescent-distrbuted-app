@@ -1,0 +1,130 @@
+services:
+  postgres-staging:
+    image: postgres:16-alpine
+    container_name: crescent-postgres-staging
+    restart: unless-stopped
+    env_file:
+      - .env.staging
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres_staging_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crescent_staging -d crescent_staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app-staging:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: crescent-app-staging
+    restart: unless-stopped
+    depends_on:
+      postgres-staging:
+        condition: service_healthy
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+      API_INTERNAL_URL: http://api-staging:4000
+      TRUST_PROXY_HEADERS: "true"
+      MEDIA_STORAGE_DRIVER: local
+    expose:
+      - "3000"
+    volumes:
+      - staging_uploads:/app/storage
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  worker-staging:
+    build:
+      context: .
+      dockerfile: backend/worker/Dockerfile
+    container_name: crescent-worker-staging
+    restart: unless-stopped
+    depends_on:
+      postgres-staging:
+        condition: service_healthy
+    command: ["node", "backend/worker/dist/notification-worker.js"]
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      OUTBOX_POLL_INTERVAL_MS: "5000"
+      OUTBOX_BATCH_SIZE: "25"
+      WORKER_HEARTBEAT_FILE: /tmp/crescent-worker-heartbeat
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const s=require('fs').statSync('/tmp/crescent-worker-heartbeat');process.exit(Date.now()-s.mtimeMs<60000?0:1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  api-staging:
+    build:
+      context: .
+      dockerfile: backend/api/Dockerfile
+    container_name: crescent-api-staging
+    restart: unless-stopped
+    depends_on:
+      postgres-staging:
+        condition: service_healthy
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      API_PORT: "4000"
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+      CORS_ORIGIN: http://localhost:3001
+      TRUST_PROXY_HEADERS: "true"
+      UPLOAD_DIR: /app/storage/uploads
+    expose:
+      - "4000"
+    volumes:
+      - staging_uploads:/app/storage
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  proxy-staging:
+    image: nginx:1.27-alpine
+    container_name: crescent-proxy-staging
+    restart: unless-stopped
+    depends_on:
+      - app-staging
+    volumes:
+      - ./docker/nginx.staging.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "3001:80"
+
+volumes:
+  postgres_staging_data:
+  staging_uploads:

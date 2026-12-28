@@ -1,0 +1,20 @@
+{
+  "name": "@crescent/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/notification-worker.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "nodemailer": "^10.6.8",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "^5"
+  }
+}

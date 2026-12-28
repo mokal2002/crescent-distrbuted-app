@@ -1,0 +1,326 @@
+name: Crescent CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Build, Migrate, Backend QA & Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: crescent_ci
+          POSTGRES_PASSWORD: crescent_ci_password
+          POSTGRES_DB: crescent_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U crescent_ci -d crescent_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://crescent_ci:crescent_ci_password@localhost:5432/crescent_ci?schema=public
+      AUTH_SECRET: ci-only-ephemeral-secret-at-least-32-chars-long
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      PAYMENT_GATEWAY: sandbox
+      DEFAULT_CURRENCY: INR
+      MEDIA_STORAGE_DRIVER: local
+      UPLOAD_MAX_SIZE_MB: "5"
+      EMAIL_FROM: Crescent CI <noreply@crescent.local>
+      QA_SEED_PASSWORD: ${{ secrets.QA_SEED_PASSWORD || 'CrescentCiQa!2026' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        id: deps
+        run: npm ci
+
+      - name: Apply Prisma migrations & generate client
+        id: prisma
+        run: |
+          npx prisma migrate deploy
+          npx prisma generate
+
+      - name: API TypeScript type-check
+        id: api_typecheck
+        run: npm run api:typecheck
+
+      - name: API production build
+        id: api_build
+        run: npm run api:build
+
+      - name: Worker build
+        id: worker_build
+        run: npm run worker:build
+
+      - name: TypeScript type-check
+        id: tsc
+        run: npm run frontend:typecheck
+
+      - name: ESLint check
+        id: lint
+        run: npm run lint
+
+      - name: Production build
+        id: build
+        run: npm run frontend:build
+
+      - name: NestJS API unit & PostgreSQL integration tests
+        id: api_tests
+        env:
+          TEST_DB_URL: postgresql://crescent_ci:crescent_ci_password@localhost:5432/crescent_ci_api_test?schema=public
+        run: |
+          set -euo pipefail
+          PGPASSWORD=crescent_ci_password psql -h localhost -U crescent_ci -d crescent_ci -c "DROP DATABASE IF EXISTS crescent_ci_api_test WITH (FORCE);"
+          PGPASSWORD=crescent_ci_password psql -h localhost -U crescent_ci -d crescent_ci -c "CREATE DATABASE crescent_ci_api_test;"
+          trap 'PGPASSWORD=crescent_ci_password psql -h localhost -U crescent_ci -d crescent_ci -c "DROP DATABASE IF EXISTS crescent_ci_api_test WITH (FORCE);" >/dev/null 2>&1 || true' EXIT
+          DATABASE_URL="$TEST_DB_URL" npx prisma migrate deploy
+          DATABASE_URL="$TEST_DB_URL" \
+          AUTH_TEST_DATABASE_URL="$TEST_DB_URL" \
+          AUTH_SECRET="ci-only-ephemeral-secret-at-least-32-chars-long" \
+          TOTP_ENCRYPTION_KEY="ci-only-ephemeral-totp-key-at-least-32-chars-long" \
+          NODE_ENV="test" \
+          TRUST_PROXY_HEADERS="false" \
+          CORS_ORIGIN="http://localhost:3000" \
+          npm --workspace=@crescent/api test -- --runInBand --testTimeout=15000
+
+      - name: Seed isolated CI database
+        id: seed
+        run: node backend/scripts/qa-seed.mjs
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: "Backend QA Batch 0: Session Security & Observability"
+        id: qa_batch_0
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b0.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-session-security.ts
+
+      - name: "Backend QA Batch 0b: Production Security Hardening"
+        id: qa_batch_0b
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b0b.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-production-security.ts
+          npx tsx backend/scripts/qa-login-rate-limit.ts --mode=unit
+          npx tsx backend/scripts/qa-login-rate-limit.ts --mode=dev
+
+      - name: "Backend QA Batch 0c: Login Rate Limiting (Production Mode)"
+        id: qa_batch_0c
+        run: |
+          set -euo pipefail
+          NODE_ENV=production TRUST_PROXY_HEADERS=true nohup ./node_modules/.bin/next start frontend --port 3000 > /tmp/crescent-b0c.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          BASE_URL=http://localhost:3000 npx tsx backend/scripts/qa-login-rate-limit.ts --mode=prod
+
+      - name: "Backend QA Batch 1: Notification Outbox, Worker & Phase A"
+        id: qa_batch_1
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b1.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-notification-outbox.ts
+          npx tsx backend/scripts/notification-worker.ts --once
+          npx tsx backend/scripts/qa-phase-a.ts
+
+      - name: "Backend QA Batch 2: Industry Audit & Provider Operations"
+        id: qa_batch_2
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b2.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-industry-audit.ts
+          npx tsx backend/scripts/qa-provider-operations.ts
+
+      - name: "Backend QA Batch 3a: Multi-Provider Isolation"
+        id: qa_batch_3a
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b3a.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-multi-provider-isolation.ts
+
+      - name: "Backend QA Batch 3b: Scheduling UI"
+        id: qa_batch_3b
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b3b.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-scheduling-ui.ts
+
+      - name: "Backend QA Batch 4: Admin/Super Admin & Marketplace Workflows"
+        id: qa_batch_4
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b4.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-admin-superadmin.ts
+          npx tsx backend/scripts/qa-admin-scalability.ts
+          npx tsx backend/scripts/qa-marketplace-workflows.ts
+
+      - name: "Backend QA Batch 4b: Customer Experience & Address Book"
+        id: qa_batch_4b
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b4b.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-customer-experience.ts
+
+      - name: "Backend QA Batch 4c: Business Entitlements & Verification"
+        id: qa_batch_4c
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b4c.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-business-entitlements.ts
+
+      - name: "Backend QA Batch 5: Product Features & Payment Audit"
+        id: qa_batch_5
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b5.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          npx tsx backend/scripts/qa-product-features.ts
+          npx tsx backend/scripts/qa-payment-audit-tests.ts
+
+      - name: "Backend QA Batch 6: Payment Gateway & Full QA Suite"
+        id: qa_batch_6
+        run: |
+          set -euo pipefail
+          rm -f .next/dev/lock
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b6.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
+          node backend/scripts/qa-payment-gateway-tests.mjs
+          node backend/scripts/qa-full-suite.mjs
+
+      - name: Run Playwright browser tests
+        id: playwright
+        env:
+          API_INTERNAL_URL: http://127.0.0.1:4000
+          API_PORT: "4000"
+          CORS_ORIGIN: http://localhost:3000
+          TRUST_PROXY_HEADERS: "false"
+          TOTP_ENCRYPTION_KEY: ci-only-ephemeral-totp-key-at-least-32-chars-long
+        run: |
+          set -euo pipefail
+          nohup node backend/api/dist/main.js > /tmp/crescent-api-pw.log 2>&1 &
+          API_PID=$!
+          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-pw.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID $API_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID $API_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:4000/api/v1/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4000/api/v1/health > /dev/null
+
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -sf http://localhost:3000/api/health > /dev/null
+          npm --workspace=@crescent/frontend exec playwright test
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+      - name: Write GitHub Actions job summary
+        if: always()
+        run: |
+          {
+            echo "## Crescent CI Results"
+            echo ""
+            echo "| Check | Outcome |"
+            echo "|---|---|"
+            echo "| Dependency Installation (\`npm ci\`) | \`${{ steps.deps.outcome }}\` |"
+            echo "| Prisma Migrate & Generate | \`${{ steps.prisma.outcome }}\` |"
+            echo "| API Typecheck (\`npm run api:typecheck\`) | \`${{ steps.api_typecheck.outcome }}\` |"
+            echo "| API Build (\`npm run api:build\`) | \`${{ steps.api_build.outcome }}\` |"
+            echo "| Worker Build (\`npm run worker:build\`) | \`${{ steps.worker_build.outcome }}\` |"
+            echo "| TypeScript (\`npm run frontend:typecheck\`) | \`${{ steps.tsc.outcome }}\` |"
+            echo "| ESLint (\`npm run lint\`) | \`${{ steps.lint.outcome }}\` |"
+            echo "| Production Build (\`npm run frontend:build\`) | \`${{ steps.build.outcome }}\` |"
+            echo "| NestJS API Unit & DB E2E Tests | \`${{ steps.api_tests.outcome }}\` |"
+            echo "| CI Database Seed | \`${{ steps.seed.outcome }}\` |"
+            echo "| Backend QA Batch 0-6 | \`${{ steps.qa_batch_6.outcome }}\` |"
+            echo "| Playwright Browser Tests | \`${{ steps.playwright.outcome }}\` |"
+            echo "| Overall Job Status | **${{ job.status }}** |"
+          } >> "$GITHUB_STEP_SUMMARY"

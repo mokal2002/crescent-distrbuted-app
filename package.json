@@ -1,0 +1,39 @@
+{
+  "name": "crescent",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend/api",
+    "backend/packages/db",
+    "backend/packages/shared",
+    "backend/worker"
+  ],
+  "prisma": {
+    "schema": "backend/prisma/schema.prisma"
+  },
+  "scripts": {
+    "dev": "npm --workspace=@crescent/frontend run dev",
+    "build": "npm --workspace=@crescent/frontend run build",
+    "start": "npm --workspace=@crescent/frontend run start",
+    "lint": "npm --workspace=@crescent/frontend run lint",
+    "frontend:dev": "npm --workspace=@crescent/frontend run dev",
+    "frontend:build": "npm --workspace=@crescent/frontend run build",
+    "frontend:typecheck": "npm --workspace=@crescent/frontend run typecheck",
+    "api:dev": "npm --workspace=@crescent/api run start:dev",
+    "api:build": "npm --workspace=@crescent/shared run build && npm --workspace=@crescent/db run build && npm --workspace=@crescent/api run build",
+    "api:start": "npm --workspace=@crescent/api run start:prod",
+    "api:test": "npm --workspace=@crescent/api test",
+    "api:typecheck": "npm --workspace=@crescent/shared run build && npm --workspace=@crescent/db run build && npm --workspace=@crescent/api run typecheck",
+    "worker:build": "npm --workspace=@crescent/worker run build",
+    "worker:start": "npm --workspace=@crescent/worker run start",
+    "worker:notifications": "tsx backend/worker/src/notification-worker.ts",
+    "db:seed": "tsx backend/prisma/seed.ts",
+    "db:migrate-wp": "tsx backend/prisma/migrate-wp.ts"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  }
+}
