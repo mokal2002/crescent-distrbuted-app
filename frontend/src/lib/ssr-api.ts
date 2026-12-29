@@ -31,6 +31,7 @@ export interface SsrServiceCardItem {
   shortDescription?: string | null;
   price: number;
   currency: string;
+  deliveryType?: "REMOTE" | "ONSITE";
   durationMinutes: number;
   ratingAvg: number;
   ratingCount: number;

@@ -237,23 +237,21 @@ export class BookingsService {
       notes,
     } = parsed.data;
 
+    const rawBody =
+      body && typeof body === "object"
+        ? (body as Record<string, unknown>)
+        : {};
+    const requestedDeliveryType =
+      typeof rawBody.deliveryType === "string"
+        ? rawBody.deliveryType.trim().toUpperCase()
+        : undefined;
+
     let effectiveAddress = serviceAddress?.trim() || null;
     let effectivePinCode = servicePinCode?.trim() || null;
+    let effectiveSavedAddressId: string | null = savedAddressId || null;
     let addressSnapshot: Record<string, unknown> | undefined = effectiveAddress
       ? { formatted: effectiveAddress, pinCode: effectivePinCode }
       : undefined;
-
-    if (savedAddressId) {
-      const savedAddr = await this.prisma.customerAddress.findUnique({
-        where: { id: savedAddressId },
-      });
-      if (!savedAddr || savedAddr.userId !== user.id) {
-        throw new AuthApiException("Saved address not found", 404);
-      }
-      effectiveAddress = formatCustomerAddress(savedAddr);
-      effectivePinCode = savedAddr.pinCode;
-      addressSnapshot = buildAddressSnapshot(savedAddr);
-    }
 
     const service = await this.prisma.service.findUnique({
       where: { id: serviceId },
@@ -280,6 +278,16 @@ export class BookingsService {
       throw new AuthApiException("Service is not available", 404);
     }
 
+    if (
+      requestedDeliveryType !== undefined &&
+      requestedDeliveryType !== service.deliveryType
+    ) {
+      throw new AuthApiException(
+        "Delivery type cannot be modified by the customer.",
+        400
+      );
+    }
+
     if (service.providerId === user.id) {
       throw new AuthApiException("You cannot book your own service.", 400);
     }
@@ -291,18 +299,37 @@ export class BookingsService {
       );
     }
 
-    const pinCheck = isServiceAvailableInPinCode(
-      effectivePinCode || "",
-      service,
-      service.provider
-    );
-    if (!pinCheck.available) {
-      throw new AuthApiException(
-        pinCheck.effectivePinCodes.length > 0
-          ? `Service is not available in PIN code "${effectivePinCode || "missing"}". Supported PIN codes: ${pinCheck.effectivePinCodes.join(", ")}`
-          : "Invalid Indian PIN code.",
-        400
+    if (service.deliveryType === "REMOTE") {
+      effectiveAddress = null;
+      effectivePinCode = null;
+      effectiveSavedAddressId = null;
+      addressSnapshot = undefined;
+    } else {
+      if (savedAddressId) {
+        const savedAddr = await this.prisma.customerAddress.findUnique({
+          where: { id: savedAddressId },
+        });
+        if (!savedAddr || savedAddr.userId !== user.id) {
+          throw new AuthApiException("Saved address not found", 404);
+        }
+        effectiveAddress = formatCustomerAddress(savedAddr);
+        effectivePinCode = savedAddr.pinCode;
+        addressSnapshot = buildAddressSnapshot(savedAddr);
+      }
+
+      const pinCheck = isServiceAvailableInPinCode(
+        effectivePinCode || "",
+        service,
+        service.provider
       );
+      if (!pinCheck.available) {
+        throw new AuthApiException(
+          pinCheck.effectivePinCodes.length > 0
+            ? `Service is not available in PIN code "${effectivePinCode || "missing"}". Supported PIN codes: ${pinCheck.effectivePinCodes.join(", ")}`
+            : "This onsite service does not have valid PIN code coverage configured.",
+          400
+        );
+      }
     }
 
     let assignedStaffUserId: string | null = null;
@@ -494,7 +521,8 @@ export class BookingsService {
             staffAssignmentStatus: staffId ? "PENDING" : "NONE",
             serviceAddress: effectiveAddress,
             servicePinCode: effectivePinCode,
-            savedAddressId: savedAddressId || null,
+            savedAddressId: effectiveSavedAddressId,
+            deliveryType: service.deliveryType,
             ...(addressSnapshot
               ? { addressSnapshot: addressSnapshot as Prisma.InputJsonValue }
               : {}),
@@ -763,6 +791,7 @@ export class BookingsService {
           select: {
             id: true,
             title: true,
+            deliveryType: true,
             durationMinutes: true,
             openingHours: true,
             servicePinCodes: true,

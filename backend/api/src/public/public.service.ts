@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { prisma as defaultPrisma, type PrismaClient } from "@crescent/db";
 import { PRISMA_CLIENT } from "../auth/auth.service";
 import { AuthApiException } from "../auth/auth.types";
+import { buildPublicDiscoveryWhere } from "../services/service-discovery.util";
 
 @Injectable()
 export class PublicService {
@@ -11,7 +12,12 @@ export class PublicService {
     this.prisma = prismaClient ?? defaultPrisma;
   }
 
-  async getHomeData() {
+  async getHomeData(query: Record<string, string | undefined> = {}) {
+    const discoveryWhere = buildPublicDiscoveryWhere({
+      deliveryType: query.deliveryType,
+      pinCode: query.pinCode,
+      location: query.location,
+    });
     const [categories, services, heroSettings] = await Promise.all([
       this.prisma.category.findMany({
         where: { isActive: true, parentId: null },
@@ -19,12 +25,23 @@ export class PublicService {
         take: 8,
         include: {
           _count: {
-            select: { services: { where: { status: "PUBLISHED" } } },
+            select: {
+              services: {
+                where: {
+                  status: "PUBLISHED",
+                  provider: { isActive: true, isVerifiedProvider: true },
+                },
+              },
+            },
           },
         },
       }),
       this.prisma.service.findMany({
-        where: { status: "PUBLISHED" },
+        where: {
+          status: "PUBLISHED",
+          provider: { isActive: true, isVerifiedProvider: true },
+          ...discoveryWhere,
+        },
         orderBy: [{ featured: "desc" }, { ratingAvg: "desc" }, { createdAt: "desc" }],
         take: 8,
         include: {
@@ -68,12 +85,24 @@ export class PublicService {
     };
   }
 
-  async getCategoryBySlug(slug: string) {
+  async getCategoryBySlug(
+    slug: string,
+    query: Record<string, string | undefined> = {}
+  ) {
+    const discoveryWhere = buildPublicDiscoveryWhere({
+      deliveryType: query.deliveryType,
+      pinCode: query.pinCode,
+      location: query.location,
+    });
     const category = await this.prisma.category.findFirst({
       where: { slug, isActive: true },
       include: {
         services: {
-          where: { status: "PUBLISHED" },
+          where: {
+            status: "PUBLISHED",
+            provider: { isActive: true, isVerifiedProvider: true },
+            ...discoveryWhere,
+          },
           include: {
             category: { select: { name: true, slug: true } },
             provider: {
@@ -119,7 +148,15 @@ export class PublicService {
     return { providers };
   }
 
-  async getProviderById(id: string) {
+  async getProviderById(
+    id: string,
+    query: Record<string, string | undefined> = {}
+  ) {
+    const discoveryWhere = buildPublicDiscoveryWhere({
+      deliveryType: query.deliveryType,
+      pinCode: query.pinCode,
+      location: query.location,
+    });
     const provider = await this.prisma.user.findFirst({
       where: { id, role: "PROVIDER", isActive: true },
       select: {
@@ -133,7 +170,11 @@ export class PublicService {
         isVerifiedProvider: true,
         createdAt: true,
         services: {
-          where: { status: "PUBLISHED" },
+          where: {
+            status: "PUBLISHED",
+            provider: { isActive: true, isVerifiedProvider: true },
+            ...discoveryWhere,
+          },
           include: {
             category: { select: { name: true, slug: true } },
             provider: {

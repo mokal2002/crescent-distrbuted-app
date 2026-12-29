@@ -15,12 +15,16 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+export const serviceDeliveryTypeSchema = z.enum(["REMOTE", "ONSITE"]);
+export type ServiceDeliveryType = z.infer<typeof serviceDeliveryTypeSchema>;
+
 export const serviceCreateSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters").max(160),
   description: z.string().min(20, "Description must be at least 20 characters"),
   shortDescription: z.string().max(300).optional(),
   price: z.coerce.number().positive("Price must be greater than 0"),
   priceType: z.enum(["FIXED", "HOURLY", "STARTING_FROM"]).default("FIXED"),
+  deliveryType: serviceDeliveryTypeSchema.default("ONSITE"),
   durationMinutes: z.coerce.number().int().min(15).max(1440).default(60),
   categoryId: z.string().min(1, "Category is required"),
   address: z.string().max(250).optional(),
@@ -42,6 +46,7 @@ export const serviceUpdateSchema = z.object({
   shortDescription: z.string().max(300).optional(),
   price: z.coerce.number().positive("Price must be greater than 0").optional(),
   priceType: z.enum(["FIXED", "HOURLY", "STARTING_FROM"]).optional(),
+  deliveryType: serviceDeliveryTypeSchema.optional(),
   durationMinutes: z.coerce.number().int().min(15).max(1440).optional(),
   categoryId: z.string().min(1, "Category is required").optional(),
   address: z.string().max(250).optional(),

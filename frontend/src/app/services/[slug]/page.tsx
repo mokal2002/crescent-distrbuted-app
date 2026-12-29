@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MapPin, Star, CheckCircle2, Phone, Mail, ShieldCheck, ArrowLeft } from "lucide-react";
+import { MapPin, Star, CheckCircle2, Phone, Mail, ShieldCheck, ArrowLeft, Globe } from "lucide-react";
 import { getSsrSessionUser, ssrApiGet, type SsrServiceCardItem } from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
@@ -46,6 +46,7 @@ export default async function ServiceDetailPage({
     address: string | null;
     country: string | null;
     categoryId: string;
+    deliveryType: "REMOTE" | "ONSITE";
     servicePinCodes: string[];
     inheritProviderPinCodes: boolean;
     category: { id: string; name: string; slug: string };
@@ -130,11 +131,34 @@ export default async function ServiceDetailPage({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">{service.category.name}</Badge>
-                {service.city && (
-                  <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    {service.address ? `${service.address}, ${service.city}` : service.city}
+                <Badge
+                  className={
+                    service.deliveryType === "REMOTE"
+                      ? "bg-blue-600 text-white gap-1"
+                      : "bg-emerald-600 text-white gap-1"
+                  }
+                >
+                  {service.deliveryType === "REMOTE" ? (
+                    <>
+                      <Globe className="h-3 w-3" /> REMOTE
+                    </>
+                  ) : (
+                    <>
+                      <MapPin className="h-3 w-3" /> ONSITE
+                    </>
+                  )}
+                </Badge>
+                {service.deliveryType === "REMOTE" ? (
+                  <span className="text-sm text-muted-foreground">
+                    Available everywhere (Remote)
                   </span>
+                ) : (
+                  service.city && (
+                    <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                      <MapPin className="h-4 w-4 text-primary" />
+                      {service.address ? `${service.address}, ${service.city}` : service.city}
+                    </span>
+                  )
                 )}
                 <span className="flex items-center gap-1 text-sm font-medium ml-auto">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
@@ -281,6 +305,7 @@ export default async function ServiceDetailPage({
           <div>
             <BookingWidget
               serviceId={service.id}
+              deliveryType={service.deliveryType}
               price={Number(service.price)}
               priceType={service.priceType}
               instantBooking={service.instantBooking}

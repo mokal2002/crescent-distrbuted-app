@@ -162,12 +162,16 @@ export const CategoryUpdateSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+export const ServiceDeliveryTypeSchema = z.enum(["REMOTE", "ONSITE"]);
+export type ServiceDeliveryType = z.infer<typeof ServiceDeliveryTypeSchema>;
+
 export const ServiceCreateSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters").max(160),
   description: z.string().min(20, "Description must be at least 20 characters"),
   shortDescription: z.string().max(300).optional(),
   price: z.coerce.number().positive("Price must be greater than 0"),
   priceType: z.enum(["FIXED", "HOURLY", "STARTING_FROM"]).default("FIXED"),
+  deliveryType: ServiceDeliveryTypeSchema.default("ONSITE"),
   durationMinutes: z.coerce.number().int().min(15).max(1440).default(60),
   categoryId: z.string().min(1, "Category is required"),
   address: z.string().max(250).optional(),
@@ -200,6 +204,7 @@ export const ServiceUpdateSchema = z.object({
   shortDescription: z.string().max(300).optional(),
   price: z.coerce.number().positive("Price must be greater than 0").optional(),
   priceType: z.enum(["FIXED", "HOURLY", "STARTING_FROM"]).optional(),
+  deliveryType: ServiceDeliveryTypeSchema.optional(),
   durationMinutes: z.coerce.number().int().min(15).max(1440).optional(),
   categoryId: z.string().min(1, "Category is required").optional(),
   address: z.string().max(250).optional(),
@@ -234,11 +239,15 @@ export const QuoteCreateSchema = z.object({
 
 export function getEffectiveServicePinCodes(
   service: {
+    deliveryType?: ServiceDeliveryType | string | null;
     servicePinCodes?: string[] | null;
     inheritProviderPinCodes?: boolean | null;
   },
   provider?: { servicePinCodes?: string[] | null } | null
 ): string[] {
+  if (service.deliveryType === "REMOTE") {
+    return [];
+  }
   const svcPins = (service.servicePinCodes ?? []).filter(isValidIndianPinCode);
   const inherit = service.inheritProviderPinCodes !== false;
   if (!inherit) {
@@ -253,14 +262,18 @@ export function getEffectiveServicePinCodes(
 export function isServiceAvailableInPinCode(
   pinCode: string | null | undefined,
   service: {
+    deliveryType?: ServiceDeliveryType | string | null;
     servicePinCodes?: string[] | null;
     inheritProviderPinCodes?: boolean | null;
   },
   provider?: { servicePinCodes?: string[] | null } | null
 ): { available: boolean; effectivePinCodes: string[] } {
+  if (service.deliveryType === "REMOTE") {
+    return { available: true, effectivePinCodes: [] };
+  }
   const effectivePinCodes = getEffectiveServicePinCodes(service, provider);
   if (effectivePinCodes.length === 0) {
-    return { available: true, effectivePinCodes };
+    return { available: false, effectivePinCodes };
   }
   const normalized = (pinCode ?? "").trim();
   if (!isValidIndianPinCode(normalized)) {
@@ -422,6 +435,7 @@ export const adminCreateServiceSchema = z.object({
   description: z.string().min(10).max(5000),
   price: z.coerce.number().min(1).max(100000),
   priceType: z.enum(["FIXED", "HOURLY", "STARTING_FROM"]).default("FIXED"),
+  deliveryType: ServiceDeliveryTypeSchema.default("ONSITE"),
   durationMinutes: z.coerce.number().int().min(15).max(1440).default(60),
   categoryId: z.string().min(1),
   providerId: z.string().min(1),
@@ -439,6 +453,7 @@ export const adminUpdateServiceSchema = z.object({
   description: z.string().min(10).max(5000).optional(),
   price: z.coerce.number().min(1).max(100000).optional(),
   priceType: z.enum(["FIXED", "HOURLY", "STARTING_FROM"]).optional(),
+  deliveryType: ServiceDeliveryTypeSchema.optional(),
   durationMinutes: z.coerce.number().int().min(15).max(1440).optional(),
   categoryId: z.string().optional(),
   city: z.string().optional(),

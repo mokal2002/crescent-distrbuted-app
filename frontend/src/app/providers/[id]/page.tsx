@@ -8,16 +8,35 @@ import { MessageProviderButton } from "@/components/message-provider-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
+import { isValidIndianPinCode } from "@/lib/pincode";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProviderDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const { id } = await params;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const pinCode = sp.pinCode?.trim() || "";
+  const validPin = pinCode && isValidIndianPinCode(pinCode) ? pinCode : "";
+  const location = sp.location?.trim() || "";
+  const rawDelivery = sp.deliveryType?.trim().toUpperCase();
+  const deliveryType =
+    rawDelivery === "REMOTE" || rawDelivery === "ONSITE" ? rawDelivery : "";
+  const hasLocationSelected = Boolean(validPin || location);
+
+  const apiParams = new URLSearchParams();
+  if (validPin) apiParams.set("pinCode", validPin);
+  if (location) apiParams.set("location", location);
+  if (deliveryType) apiParams.set("deliveryType", deliveryType);
+  const qs = apiParams.toString();
+
   const [user, provRes] = await Promise.all([
     getSsrSessionUser(),
     ssrApiGet<{
@@ -33,7 +52,7 @@ export default async function ProviderDetailPage({
         createdAt: string;
         services: SsrServiceCardItem[];
       };
-    }>(`/public/providers/${encodeURIComponent(id)}`),
+    }>(`/public/providers/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`),
   ]);
   const provider = provRes.data?.provider ?? null;
 
@@ -81,7 +100,29 @@ export default async function ProviderDetailPage({
         </Card>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-bold">Services by {provider.businessName || provider.name}</h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">Services by {provider.businessName || provider.name}</h2>
+            <form method="GET" action={`/providers/${encodeURIComponent(id)}`} className="flex flex-wrap items-center gap-2">
+              <Input
+                name="pinCode"
+                defaultValue={pinCode}
+                placeholder="6-digit PIN (e.g. 400001)"
+                maxLength={6}
+                className="w-48"
+              />
+              <Button type="submit" size="sm">Check PIN</Button>
+            </form>
+          </div>
+          {!hasLocationSelected && (
+            <Card className="border-amber-500/30 bg-amber-500/5 rounded-2xl">
+              <CardContent className="p-4 flex items-start gap-2.5 text-sm">
+                <MapPin className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-muted-foreground">
+                  Remote services are shown everywhere. Enter a 6-digit PIN code above to see this provider&apos;s Onsite services in your area.
+                </p>
+              </CardContent>
+            </Card>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {provider.services.map((service) => (
               <ServiceCard

@@ -1,4 +1,4 @@
-import { Controller, Get, HttpException, Param, Req, Res } from "@nestjs/common";
+import { Controller, Get, HttpException, Param, Query, Req, Res } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import type { AuthRequest } from "../auth/auth.types";
@@ -26,9 +26,13 @@ export class PublicController {
 
   @Get("home")
   @ApiOperation({ summary: "Public home page categories, featured services, and hero copy" })
-  async home(@Req() req: AuthRequest, @Res() res: Response) {
+  async home(
+    @Query() query: Record<string, string | undefined>,
+    @Req() req: AuthRequest,
+    @Res() res: Response
+  ) {
     try {
-      res.status(200).json(await this.publicService.getHomeData());
+      res.status(200).json(await this.publicService.getHomeData(query));
     } catch (err) {
       this.handleError(res, err, "Failed to load home data", req.requestId);
     }
@@ -38,11 +42,12 @@ export class PublicController {
   @ApiOperation({ summary: "Public category details with published services" })
   async categoryBySlug(
     @Param("slug") slug: string,
+    @Query() query: Record<string, string | undefined>,
     @Req() req: AuthRequest,
     @Res() res: Response
   ) {
     try {
-      res.status(200).json(await this.publicService.getCategoryBySlug(slug));
+      res.status(200).json(await this.publicService.getCategoryBySlug(slug, query));
     } catch (err) {
       this.handleError(res, err, "Failed to load category", req.requestId);
     }
@@ -62,11 +67,12 @@ export class PublicController {
   @ApiOperation({ summary: "Public provider profile and published services" })
   async providerById(
     @Param("id") id: string,
+    @Query() query: Record<string, string | undefined>,
     @Req() req: AuthRequest,
     @Res() res: Response
   ) {
     try {
-      res.status(200).json(await this.publicService.getProviderById(id));
+      res.status(200).json(await this.publicService.getProviderById(id, query));
     } catch (err) {
       this.handleError(res, err, "Failed to load provider", req.requestId);
     }

@@ -3,9 +3,13 @@ import { Prisma, prisma as defaultPrisma, type PrismaClient } from "@crescent/db
 import {
   ServiceCreateSchema,
   ServiceUpdateSchema,
-  isValidIndianPinCode,
+  getEffectiveServicePinCodes,
   slugify,
 } from "@crescent/shared";
+import {
+  buildPublicDiscoveryWhere,
+  parseDiscoveryParams,
+} from "./service-discovery.util";
 import { PRISMA_CLIENT } from "../auth/auth.service";
 import { AuthApiException, type SessionUser } from "../auth/auth.types";
 import {
@@ -36,8 +40,6 @@ export class ServicesService {
   }) {
     const q = params.query.q?.trim() || "";
     const category = params.query.category?.trim() || "";
-    const location = params.query.location?.trim() || "";
-    const pinCode = params.query.pinCode?.trim() || "";
     const scope = params.query.scope || "";
     const minPrice = params.query.minPrice;
     const maxPrice = params.query.maxPrice;
@@ -48,17 +50,17 @@ export class ServicesService {
     const page = Math.max(1, Number(params.query.page || "1"));
     const limit = Math.min(50, Math.max(1, Number(params.query.limit || "12")));
 
-    if (pinCode && !isValidIndianPinCode(pinCode)) {
-      throw new AuthApiException(
-        "Invalid Indian PIN code. Enter a 6-digit PIN starting with 1-9.",
-        400
-      );
-    }
+    const { deliveryType, pinCode, location } = parseDiscoveryParams({
+      deliveryType: params.query.deliveryType,
+      pinCode: params.query.pinCode,
+      location: params.query.location,
+    });
 
     const andConditions: Prisma.ServiceWhereInput[] = [];
     const where: Prisma.ServiceWhereInput = {};
 
-    if (scope === "mine" || scope === "provider") {
+    const isOwnerScope = scope === "mine" || scope === "provider";
+    if (isOwnerScope) {
       if (!params.viewer) {
         throw new AuthApiException("Unauthorized", 401);
       }
@@ -68,12 +70,18 @@ export class ServicesService {
       ) {
         where.providerId = params.viewer.id;
       }
+      if (deliveryType) {
+        where.deliveryType = deliveryType;
+      }
     } else {
       where.status = "PUBLISHED";
       where.provider = { isActive: true, isVerifiedProvider: true };
       if (providerId) {
         where.providerId = providerId;
       }
+      andConditions.push(
+        buildPublicDiscoveryWhere({ deliveryType, pinCode, location })
+      );
     }
 
     if (q) {
@@ -90,48 +98,6 @@ export class ServicesService {
       where.category = {
         OR: [{ slug: category }, { parent: { slug: category } }],
       };
-    }
-
-    if (location) {
-      andConditions.push({
-        OR: [
-          { city: { contains: location, mode: "insensitive" } },
-          { address: { contains: location, mode: "insensitive" } },
-          { country: { contains: location, mode: "insensitive" } },
-          ...(isValidIndianPinCode(location)
-            ? [
-                { servicePinCodes: { has: location } },
-                {
-                  inheritProviderPinCodes: true,
-                  provider: { servicePinCodes: { has: location } },
-                },
-              ]
-            : []),
-        ],
-      });
-    }
-
-    if (pinCode) {
-      andConditions.push({
-        OR: [
-          { servicePinCodes: { has: pinCode } },
-          {
-            inheritProviderPinCodes: true,
-            provider: { servicePinCodes: { has: pinCode } },
-          },
-          {
-            AND: [
-              { servicePinCodes: { isEmpty: true } },
-              {
-                OR: [
-                  { inheritProviderPinCodes: false },
-                  { provider: { servicePinCodes: { isEmpty: true } } },
-                ],
-              },
-            ],
-          },
-        ],
-      });
     }
 
     if (andConditions.length > 0) {
@@ -219,8 +185,37 @@ export class ServicesService {
 
       const providerProfile = await tx.user.findUnique({
         where: { id: user.id },
-        select: { address: true, city: true, country: true, phone: true },
+        select: {
+          address: true,
+          city: true,
+          country: true,
+          phone: true,
+          servicePinCodes: true,
+        },
       });
+
+      const isRemote = data.deliveryType === "REMOTE";
+      const normalizedServicePins = isRemote
+        ? []
+        : Array.from(new Set(data.servicePinCodes));
+      const effectiveInherit = isRemote ? false : data.inheritProviderPinCodes;
+
+      if (!isRemote && targetStatus === "PUBLISHED") {
+        const effectivePins = getEffectiveServicePinCodes(
+          {
+            deliveryType: "ONSITE",
+            servicePinCodes: normalizedServicePins,
+            inheritProviderPinCodes: effectiveInherit,
+          },
+          providerProfile
+        );
+        if (effectivePins.length === 0) {
+          throw new AuthApiException(
+            "ONSITE services require at least one valid 6-digit Indian PIN code (on the service or inherited from your provider profile) before publishing.",
+            400
+          );
+        }
+      }
 
       const baseSlug = slugify(data.title) || "service";
       const existingSlug = await tx.service.findUnique({
@@ -239,6 +234,7 @@ export class ServicesService {
           price: data.price,
           currency: (process.env.DEFAULT_CURRENCY || "INR").toUpperCase(),
           priceType: data.priceType,
+          deliveryType: data.deliveryType,
           durationMinutes: data.durationMinutes,
           categoryId: data.categoryId,
           providerId: user.id,
@@ -250,8 +246,8 @@ export class ServicesService {
           instantBooking: data.instantBooking,
           gallery: data.gallery,
           includes: data.includes,
-          servicePinCodes: data.servicePinCodes,
-          inheritProviderPinCodes: data.inheritProviderPinCodes,
+          servicePinCodes: normalizedServicePins,
+          inheritProviderPinCodes: effectiveInherit,
           status: targetStatus,
         },
         include: {
@@ -358,6 +354,18 @@ export class ServicesService {
 
     const nextStatus =
       (adminFields.status as string | undefined) ?? existing.status;
+    const nextDeliveryType = parsed.data.deliveryType ?? existing.deliveryType;
+    const nextServicePinCodes =
+      nextDeliveryType === "REMOTE"
+        ? []
+        : Array.from(
+            new Set(parsed.data.servicePinCodes ?? existing.servicePinCodes)
+          );
+    const nextInheritProviderPinCodes =
+      nextDeliveryType === "REMOTE"
+        ? false
+        : (parsed.data.inheritProviderPinCodes ??
+          existing.inheritProviderPinCodes);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (user.role === "PROVIDER") {
@@ -373,11 +381,43 @@ export class ServicesService {
         }
       }
 
+      if (nextDeliveryType === "ONSITE" && nextStatus === "PUBLISHED") {
+        const provider = await tx.user.findUnique({
+          where: { id: existing.providerId },
+          select: { servicePinCodes: true },
+        });
+        const effectivePins = getEffectiveServicePinCodes(
+          {
+            deliveryType: "ONSITE",
+            servicePinCodes: nextServicePinCodes,
+            inheritProviderPinCodes: nextInheritProviderPinCodes,
+          },
+          provider
+        );
+        if (effectivePins.length === 0) {
+          throw new AuthApiException(
+            "ONSITE services require at least one valid 6-digit Indian PIN code (on the service or inherited from your provider profile) before publishing.",
+            400
+          );
+        }
+      }
+
       return tx.service.update({
         where: { id },
         data: {
           ...parsed.data,
           ...adminFields,
+          deliveryType: nextDeliveryType,
+          ...(nextDeliveryType === "REMOTE"
+            ? { servicePinCodes: [], inheritProviderPinCodes: false }
+            : {
+                ...(parsed.data.servicePinCodes !== undefined
+                  ? { servicePinCodes: nextServicePinCodes }
+                  : {}),
+                ...(parsed.data.inheritProviderPinCodes !== undefined
+                  ? { inheritProviderPinCodes: nextInheritProviderPinCodes }
+                  : {}),
+              }),
         },
       });
     });

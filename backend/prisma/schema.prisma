@@ -22,6 +22,11 @@ enum ServiceStatus {
   ARCHIVED
 }
 
+enum ServiceDeliveryType {
+  REMOTE
+  ONSITE
+}
+
 enum PriceType {
   FIXED
   HOURLY
@@ -234,6 +239,7 @@ model Service {
   priceType        PriceType     @default(FIXED)
   durationMinutes  Int           @default(60)
   status           ServiceStatus @default(PUBLISHED)
+  deliveryType     ServiceDeliveryType @default(ONSITE)
   instantBooking   Boolean       @default(false)
   featured         Boolean       @default(false)
   ratingAvg        Float         @default(0)
@@ -273,6 +279,8 @@ model Service {
   @@index([categoryId])
   @@index([providerId])
   @@index([status])
+  @@index([deliveryType])
+  @@index([status, deliveryType])
   @@index([status, createdAt])
   @@index([createdAt])
   @@index([city])
@@ -306,6 +314,7 @@ model Booking {
   bookingNumber         String        @unique
   status                BookingStatus @default(PENDING)
   paymentStatus         PaymentStatus @default(UNPAID)
+  deliveryType          ServiceDeliveryType @default(ONSITE)
   startDate             DateTime
   endDate               DateTime?
   timeSlot              String?

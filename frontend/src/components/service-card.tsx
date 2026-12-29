@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Heart, MapPin, Star, Zap, CheckCircle2, ArrowRight } from "lucide-react";
+import { Heart, MapPin, Star, Zap, CheckCircle2, ArrowRight, Globe } from "lucide-react";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ export interface ServiceCardItem {
   slug: string;
   price: number | string;
   priceType?: string;
+  deliveryType?: "REMOTE" | "ONSITE";
   ratingAvg: number;
   ratingCount: number;
   city?: string | null;
@@ -114,12 +115,31 @@ export function ServiceCard({
           <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10 pointer-events-none" />
         </Link>
 
-        <div className="absolute left-5 top-5 flex items-center gap-1.5 pointer-events-none">
+        <div className="absolute left-5 top-5 flex flex-wrap items-center gap-1.5 pointer-events-none">
           <Badge
             variant="secondary"
             className="bg-white/95 text-slate-900 dark:bg-slate-950/85 dark:text-slate-100 backdrop-blur-md shadow-xs border-0 text-[11px] font-medium"
           >
             {service.category.name}
+          </Badge>
+          <Badge
+            className={
+              service.deliveryType === "REMOTE"
+                ? "bg-blue-600/95 text-white backdrop-blur-md border-0 gap-1 shadow-xs text-[11px] font-medium"
+                : "bg-emerald-600/95 text-white backdrop-blur-md border-0 gap-1 shadow-xs text-[11px] font-medium"
+            }
+          >
+            {service.deliveryType === "REMOTE" ? (
+              <>
+                <Globe className="h-3 w-3" />
+                REMOTE
+              </>
+            ) : (
+              <>
+                <MapPin className="h-3 w-3" />
+                ONSITE
+              </>
+            )}
           </Badge>
           {service.instantBooking && (
             <Badge className="bg-gradient-to-r from-pink-600 to-purple-600 text-white backdrop-blur-md border-0 gap-1 shadow-xs text-[11px] font-medium">

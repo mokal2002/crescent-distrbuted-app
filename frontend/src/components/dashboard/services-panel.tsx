@@ -27,6 +27,7 @@ interface ServiceItem {
   description: string;
   price: string | number;
   priceType?: "FIXED" | "HOURLY" | "STARTING_FROM";
+  deliveryType?: "REMOTE" | "ONSITE";
   durationMinutes?: number;
   status: string;
   address?: string | null;
@@ -57,6 +58,7 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("75");
   const [priceType, setPriceType] = useState<"FIXED" | "HOURLY" | "STARTING_FROM">("FIXED");
+  const [deliveryType, setDeliveryType] = useState<"REMOTE" | "ONSITE">("ONSITE");
   const [durationMinutes, setDurationMinutes] = useState("60");
   const [categoryId, setCategoryId] = useState("");
   const [address, setAddress] = useState("");
@@ -128,6 +130,7 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
     setDescription("");
     setPrice("75");
     setPriceType("FIXED");
+    setDeliveryType("ONSITE");
     setDurationMinutes("60");
     setAddress("");
     setCity("");
@@ -147,6 +150,7 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
     setDescription(s.description);
     setPrice(String(s.price));
     setPriceType(s.priceType || "FIXED");
+    setDeliveryType(s.deliveryType || "ONSITE");
     setDurationMinutes(String(s.durationMinutes || 60));
     setCategoryId(s.category.id);
     setAddress(s.address || "");
@@ -189,6 +193,7 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
         description,
         price: Number(price),
         priceType,
+        deliveryType,
         durationMinutes: Number(durationMinutes || 60),
         categoryId,
         address: address || undefined,
@@ -199,11 +204,15 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
           .map((x) => x.trim())
           .filter(Boolean),
         gallery: galleryUrl ? [galleryUrl] : [],
-        servicePinCodes: pinCodesText
-          .split(/[\s,;]+/)
-          .map((x) => x.trim())
-          .filter(Boolean),
-        inheritProviderPinCodes,
+        servicePinCodes:
+          deliveryType === "REMOTE"
+            ? []
+            : pinCodesText
+                .split(/[\s,;]+/)
+                .map((x) => x.trim())
+                .filter(Boolean),
+        inheritProviderPinCodes:
+          deliveryType === "REMOTE" ? false : inheritProviderPinCodes,
         ...(!editingId ? { status: serviceStatus } : {}),
       };
 
@@ -301,16 +310,27 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
                 className="rounded-xl border border-border/80 bg-card p-4 flex items-center justify-between gap-4 hover:shadow-xs transition-all"
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold truncate">{s.title}</h3>
                     <Badge variant="secondary">{s.category.name}</Badge>
+                    <Badge
+                      className={
+                        s.deliveryType === "REMOTE"
+                          ? "bg-blue-600 text-white text-[10px]"
+                          : "bg-emerald-600 text-white text-[10px]"
+                      }
+                    >
+                      {s.deliveryType || "ONSITE"}
+                    </Badge>
                     <Badge variant={s.status === "PUBLISHED" ? "default" : "outline"} className="text-[10px]">
                       {s.status}
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    {formatCurrency(s.price)} • {s.city || "Remote / Local"}
-                    {s.servicePinCodes?.length ? ` • PINs: ${s.servicePinCodes.join(", ")}` : ""}
+                    {formatCurrency(s.price)} • {s.deliveryType === "REMOTE" ? "Remote (Everywhere)" : s.city || "Onsite"}
+                    {s.deliveryType !== "REMOTE" && s.servicePinCodes?.length
+                      ? ` • PINs: ${s.servicePinCodes.join(", ")}`
+                      : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -327,6 +347,9 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
                       if (r.ok) {
                         toast.success(`Service ${nextStatus === "PUBLISHED" ? "published" : "unpublished"}`);
                         loadData();
+                      } else {
+                        const err = await r.json().catch(() => ({}));
+                        toast.error(err.error || "Failed to update service status");
                       }
                     }}
                   >
@@ -369,6 +392,35 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Delivery Type</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType("ONSITE")}
+                    className={`rounded-lg border p-2.5 text-left text-xs transition-colors ${
+                      deliveryType === "ONSITE"
+                        ? "border-primary bg-primary/10 font-medium"
+                        : "border-border/80 hover:bg-muted/50"
+                    }`}
+                  >
+                    <p className="font-semibold text-sm">ONSITE</p>
+                    <p className="text-muted-foreground">Delivered at customer&apos;s PIN code</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType("REMOTE")}
+                    className={`rounded-lg border p-2.5 text-left text-xs transition-colors ${
+                      deliveryType === "REMOTE"
+                        ? "border-primary bg-primary/10 font-medium"
+                        : "border-border/80 hover:bg-muted/50"
+                    }`}
+                  >
+                    <p className="font-semibold text-sm">REMOTE</p>
+                    <p className="text-muted-foreground">Delivered online everywhere</p>
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -486,26 +538,35 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
-              <div className="space-y-2 rounded-lg border p-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium">Inherit Provider PIN Codes</p>
-                    <p className="text-xs text-muted-foreground">
-                      Also serve PIN codes configured on your provider profile
-                    </p>
+              {deliveryType === "REMOTE" ? (
+                <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-700 dark:text-blue-300">
+                  <p className="font-semibold">Remote Service Coverage</p>
+                  <p className="text-muted-foreground mt-0.5">
+                    Remote services do not require Indian PIN codes, do not inherit onsite provider PIN codes, and are discoverable everywhere.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 rounded-lg border p-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium">Inherit Provider PIN Codes</p>
+                      <p className="text-xs text-muted-foreground">
+                        Also serve PIN codes configured on your provider profile
+                      </p>
+                    </div>
+                    <Switch checked={inheritProviderPinCodes} onCheckedChange={setInheritProviderPinCodes} />
                   </div>
-                  <Switch checked={inheritProviderPinCodes} onCheckedChange={setInheritProviderPinCodes} />
+                  <div className="space-y-1.5 pt-2">
+                    <Label htmlFor="srv-pins">Service-Specific Indian PIN Codes (comma-separated)</Label>
+                    <Input
+                      id="srv-pins"
+                      placeholder="e.g. 400001, 400002"
+                      value={pinCodesText}
+                      onChange={(e) => setPinCodesText(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1.5 pt-2">
-                  <Label htmlFor="srv-pins">Service-Specific Indian PIN Codes (optional, comma-separated)</Label>
-                  <Input
-                    id="srv-pins"
-                    placeholder="e.g. 400001, 400002"
-                    value={pinCodesText}
-                    onChange={(e) => setPinCodesText(e.target.value)}
-                  />
-                </div>
-              </div>
+              )}
               <div className="flex items-center justify-between rounded-lg border p-3">
                 <div>
                   <p className="text-sm font-medium">Instant Booking</p>

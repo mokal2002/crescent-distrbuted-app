@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock, Zap, Loader2, AlertCircle, MapPin, Plus, CheckCircle2 } from "lucide-react";
+import { Calendar, Clock, Zap, Loader2, AlertCircle, MapPin, Plus, CheckCircle2, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ const TIME_SLOTS = [
 
 export function BookingWidget({
   serviceId,
+  deliveryType = "ONSITE",
   price,
   priceType,
   instantBooking,
@@ -37,6 +38,7 @@ export function BookingWidget({
   isLoggedIn,
 }: {
   serviceId: string;
+  deliveryType?: "REMOTE" | "ONSITE";
   price: number;
   priceType: string;
   instantBooking: boolean;
@@ -136,8 +138,10 @@ export function BookingWidget({
     };
   }, [serviceId, date, effectiveDuration, staffId]);
 
+  const isRemote = deliveryType === "REMOTE";
   const trimmedPin = servicePinCode.trim();
   const pinOutOfArea =
+    !isRemote &&
     effectivePinCodes.length > 0 &&
     trimmedPin.length === 6 &&
     !effectivePinCodes.includes(trimmedPin);
@@ -161,11 +165,15 @@ export function BookingWidget({
           timeSlot,
           ...(priceType === "HOURLY" ? { bookedHours } : {}),
           staffId: staffId || undefined,
-          ...(!useManualAddress && selectedAddressId
+          ...(!isRemote && !useManualAddress && selectedAddressId
             ? { savedAddressId: selectedAddressId }
             : {}),
-          serviceAddress: serviceAddress.trim() || undefined,
-          servicePinCode: servicePinCode.trim() || undefined,
+          ...(!isRemote
+            ? {
+                serviceAddress: serviceAddress.trim() || undefined,
+                servicePinCode: servicePinCode.trim() || undefined,
+              }
+            : {}),
           notes,
         }),
       });
@@ -311,7 +319,19 @@ export function BookingWidget({
             </div>
           )}
 
-          {isLoggedIn && (
+          {isRemote ? (
+            <div className="flex items-start gap-2.5 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-700 dark:text-blue-300">
+              <Globe className="h-4 w-4 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">Remote Service</p>
+                <p className="text-muted-foreground">
+                  No onsite address or PIN code is required for this booking.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              {isLoggedIn && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">
@@ -420,12 +440,14 @@ export function BookingWidget({
                 Supported PIN codes:{" "}
                 <span className="font-medium text-foreground">{effectivePinCodes.join(", ")}</span>
               </p>
-              {pinOutOfArea && (
+                {pinOutOfArea && (
                 <p className="font-medium text-destructive">
                   Unavailable in PIN {trimmedPin}. Please choose a supported PIN code.
                 </p>
               )}
             </div>
+          )}
+            </>
           )}
 
           <div className="space-y-1.5">

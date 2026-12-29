@@ -25,6 +25,10 @@ export default async function ServicesPage({
   const location = params.location?.trim() || "";
   const pinCode = params.pinCode?.trim() || "";
   const validPin = pinCode && isValidIndianPinCode(pinCode) ? pinCode : "";
+  const rawDelivery = params.deliveryType?.trim().toUpperCase();
+  const deliveryType =
+    rawDelivery === "REMOTE" || rawDelivery === "ONSITE" ? rawDelivery : "";
+  const hasLocationSelected = Boolean(validPin || location);
   const minPrice = params.minPrice ? Number(params.minPrice) : undefined;
   const maxPrice = params.maxPrice ? Number(params.maxPrice) : undefined;
   const sort = params.sort || "newest";
@@ -36,6 +40,7 @@ export default async function ServicesPage({
   if (category) apiParams.set("category", category);
   if (location) apiParams.set("location", location);
   if (validPin) apiParams.set("pinCode", validPin);
+  if (deliveryType) apiParams.set("deliveryType", deliveryType);
   if (minPrice !== undefined && !Number.isNaN(minPrice)) apiParams.set("minPrice", String(minPrice));
   if (maxPrice !== undefined && !Number.isNaN(maxPrice)) apiParams.set("maxPrice", String(maxPrice));
   if (sort) apiParams.set("sort", sort);
@@ -152,6 +157,22 @@ export default async function ServicesPage({
                     </select>
                   </div>
 
+                  <div className="space-y-1.5">
+                    <Label htmlFor="f-delivery" className="text-xs text-muted-foreground">
+                      Delivery Type
+                    </Label>
+                    <select
+                      id="f-delivery"
+                      name="deliveryType"
+                      defaultValue={deliveryType}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <option value="">All (Remote + Covered Onsite)</option>
+                      <option value="REMOTE">Remote Only</option>
+                      <option value="ONSITE">Onsite Only</option>
+                    </select>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="f-min" className="text-xs text-muted-foreground">
@@ -206,11 +227,36 @@ export default async function ServicesPage({
 
           {/* Results Grid */}
           <div className="lg:col-span-3 space-y-6">
+            {!hasLocationSelected && deliveryType !== "REMOTE" && (
+              <Card className="border-amber-500/30 bg-amber-500/5 rounded-2xl">
+                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-sm">
+                    <MapPin className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-foreground">
+                        Select a location or 6-digit Indian PIN code to browse Onsite services
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Remote services are available everywhere without a location. Onsite services appear once you enter your PIN code or city.
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
             {services.length === 0 ? (
               <EmptyStateCard
                 icon={<Search className="h-6 w-6" />}
-                title="No services match your filters"
-                description="Try clearing some filters or searching a different keyword."
+                title={
+                  deliveryType === "ONSITE" && !hasLocationSelected
+                    ? "Select a location to browse Onsite services"
+                    : "No services match your filters"
+                }
+                description={
+                  deliveryType === "ONSITE" && !hasLocationSelected
+                    ? "Enter a 6-digit Indian PIN code or city in the Filters sidebar to see available Onsite services."
+                    : "Try clearing some filters or searching a different keyword."
+                }
                 action={
                   <Button variant="outline" asChild>
                     <Link href="/services">Clear Filters</Link>
@@ -239,6 +285,7 @@ export default async function ServicesPage({
                   if (category) sp.set("category", category);
                   if (location) sp.set("location", location);
                   if (validPin) sp.set("pinCode", validPin);
+                  if (deliveryType) sp.set("deliveryType", deliveryType);
                   if (minPrice !== undefined && !Number.isNaN(minPrice)) sp.set("minPrice", String(minPrice));
                   if (maxPrice !== undefined && !Number.isNaN(maxPrice)) sp.set("maxPrice", String(maxPrice));
                   if (sort) sp.set("sort", sort);

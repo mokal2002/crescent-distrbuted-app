@@ -28,6 +28,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
+import { isValidIndianPinCode } from "@/lib/pincode";
+
 export const dynamic = "force-dynamic";
 
 const categoryIcons: Record<string, React.ReactNode> = {
@@ -48,7 +50,26 @@ const categoryIconTones = [
   "bg-blue-500/10 text-blue-600 dark:text-blue-400",
 ];
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | undefined>>;
+} = {}) {
+  const sp = searchParams ? await searchParams : {};
+  const pinCode = sp.pinCode?.trim() || "";
+  const validPin = pinCode && isValidIndianPinCode(pinCode) ? pinCode : "";
+  const location = sp.location?.trim() || "";
+  const rawDelivery = sp.deliveryType?.trim().toUpperCase();
+  const deliveryType =
+    rawDelivery === "REMOTE" || rawDelivery === "ONSITE" ? rawDelivery : "";
+  const hasLocationSelected = Boolean(validPin || location);
+
+  const homeParams = new URLSearchParams();
+  if (validPin) homeParams.set("pinCode", validPin);
+  if (location) homeParams.set("location", location);
+  if (deliveryType) homeParams.set("deliveryType", deliveryType);
+  const homeQs = homeParams.toString();
+
   const [user, homeRes] = await Promise.all([
     getSsrSessionUser(),
     ssrApiGet<{
@@ -61,7 +82,7 @@ export default async function HomePage() {
       services: SsrServiceCardItem[];
       heroTitle: string;
       heroSubtitle: string;
-    }>("/public/home"),
+    }>(`/public/home${homeQs ? `?${homeQs}` : ""}`),
   ]);
 
   const categories = homeRes.data?.categories ?? [];
@@ -266,6 +287,27 @@ export default async function HomePage() {
                 </Link>
               </Button>
             </div>
+
+            {!hasLocationSelected && (
+              <Card className="mb-6 border-amber-500/30 bg-amber-500/5 rounded-2xl">
+                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-sm">
+                    <MapPin className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-foreground">
+                        Showing Remote services available everywhere
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Select a location or 6-digit PIN code in Browse Services to view local Onsite services in your area.
+                      </p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" asChild className="shrink-0">
+                    <Link href="/services?deliveryType=ONSITE">Select Location</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
 
             {services.length === 0 ? (
               <EmptyStateCard

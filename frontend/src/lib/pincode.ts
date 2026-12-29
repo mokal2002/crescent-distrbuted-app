@@ -37,9 +37,16 @@ export function normalizePinCodes(input: unknown): {
  * - Returns [] if neither service nor provider has configured PIN restrictions.
  */
 export function getEffectiveServicePinCodes(
-  service: { servicePinCodes?: string[] | null; inheritProviderPinCodes?: boolean | null },
+  service: {
+    deliveryType?: "REMOTE" | "ONSITE" | string | null;
+    servicePinCodes?: string[] | null;
+    inheritProviderPinCodes?: boolean | null;
+  },
   provider?: { servicePinCodes?: string[] | null } | null
 ): string[] {
+  if (service.deliveryType === "REMOTE") {
+    return [];
+  }
   const svcPins = (service.servicePinCodes ?? []).filter(isValidIndianPinCode);
   const inherit = service.inheritProviderPinCodes !== false;
   if (!inherit) {
@@ -51,12 +58,19 @@ export function getEffectiveServicePinCodes(
 
 export function isServiceAvailableInPinCode(
   pinCode: string | null | undefined,
-  service: { servicePinCodes?: string[] | null; inheritProviderPinCodes?: boolean | null },
+  service: {
+    deliveryType?: "REMOTE" | "ONSITE" | string | null;
+    servicePinCodes?: string[] | null;
+    inheritProviderPinCodes?: boolean | null;
+  },
   provider?: { servicePinCodes?: string[] | null } | null
 ): { available: boolean; effectivePinCodes: string[] } {
+  if (service.deliveryType === "REMOTE") {
+    return { available: true, effectivePinCodes: [] };
+  }
   const effectivePinCodes = getEffectiveServicePinCodes(service, provider);
   if (effectivePinCodes.length === 0) {
-    return { available: true, effectivePinCodes };
+    return { available: false, effectivePinCodes };
   }
   const normalized = (pinCode ?? "").trim();
   if (!isValidIndianPinCode(normalized)) {

@@ -120,6 +120,7 @@ describeIfDb("Phase 4B Public & SSR Decoupling Endpoints — Real PostgreSQL (e2
         description: "Published description",
         price: 1500,
         status: "PUBLISHED",
+        deliveryType: "REMOTE",
         featured: true,
         providerId: prov.id,
         categoryId: cat.id,
