@@ -57,8 +57,41 @@ interface BookingItem {
   confirmationMethod?: "PHONE" | "WHATSAPP" | "IN_APP_CHAT" | null;
   confirmedAt?: string | null;
   confirmedById?: string | null;
+  autoOfferStatus?: string | null;
+  autoOfferScheduledAt?: string | null;
+  staffOffers?: {
+    id: string;
+    staffMemberId: string;
+    attempt: number;
+    status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "WITHDRAWN";
+    expiresAt: string;
+    respondedAt?: string | null;
+    rejectionReason?: string | null;
+    staffMember: { id: string; name: string; staffType: string };
+  }[];
   statusHistory?: { status?: string; staffAssignmentStatus?: string; confirmationMethod?: string; actorRole?: string; note?: string; at?: string }[];
   review?: { id: string; rating: number } | null;
+}
+
+interface StaffAutoOfferItem {
+  id: string;
+  bookingId: string;
+  attempt: number;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "WITHDRAWN";
+  expiresAt: string;
+  respondedAt?: string | null;
+  booking: {
+    id: string;
+    bookingNumber: string;
+    status: string;
+    deliveryType: "REMOTE" | "ONSITE";
+    startDate: string;
+    timeSlot: string | null;
+    issueDescription?: string | null;
+    servicePinCode?: string | null;
+    service: { id: string; title: string; durationMinutes: number };
+    provider: { id: string; name: string; businessName?: string | null };
+  };
 }
 
 function buildTelHref(phone?: string | null): string | null {
@@ -176,6 +209,9 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
   const [confirmNote, setConfirmNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
+  const [staffOffers, setStaffOffers] = useState<StaffAutoOfferItem[]>([]);
+  const [respondingOfferId, setRespondingOfferId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(0);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailPayload, setDetailPayload] = useState<{
     booking?: BookingItem & {
@@ -211,6 +247,16 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
     }
   }
 
+  async function loadStaffOffers() {
+    if (role !== "STAFF") return;
+    const res = await fetch("/api/staff/offers");
+    if (res.ok) {
+      const data = await res.json();
+      setStaffOffers(data.offers || []);
+      setNowMs(Date.now());
+    }
+  }
+
   useEffect(() => {
     const t = setTimeout(() => {
       void loadBookings();
@@ -219,9 +265,54 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
           .then((r) => (r.ok ? r.json() : { staff: [] }))
           .then((d) => setStaffList(d.staff || []));
       }
+      if (role === "STAFF") {
+        void loadStaffOffers();
+      }
     }, 0);
     return () => clearTimeout(t);
   }, [role]);
+
+  async function respondToAutoOffer(offer: StaffAutoOfferItem, action: "ACCEPT" | "REJECT") {
+    setRespondingOfferId(offer.id);
+    try {
+      const res = await fetch(`/api/bookings/${offer.booking.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          staffAction: action,
+          staffOfferId: offer.id,
+          ...(action === "REJECT" ? { staffRejectionReason: "Unavailable for this slot" } : {}),
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(d.error || "Could not respond to offer");
+        void loadStaffOffers();
+        return;
+      }
+      toast.success(action === "ACCEPT" ? "Offer accepted and job assigned to you" : "Offer declined");
+      void loadStaffOffers();
+      void loadBookings();
+    } finally {
+      setRespondingOfferId(null);
+    }
+  }
+
+  async function cancelAutoOffersForBooking(bookingId: string) {
+    const res = await fetch(`/api/bookings/${bookingId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cancelAutoOffers: true }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(d.error || "Could not cancel automatic offers");
+      return;
+    }
+    toast.success("Automatic offers cancelled");
+    setHistoryTarget(null);
+    void loadBookings();
+  }
 
   async function confirmAppointment(b: BookingItem) {
     setConfirming(true);
@@ -544,6 +635,72 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
             </div>
           );
         })()}
+        {role === "STAFF" && staffOffers.length > 0 && (
+          <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-2.5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold">
+                Automatic Booking Offers ({staffOffers.filter((o) => o.status === "PENDING").length} pending)
+              </p>
+              <span className="text-xs text-muted-foreground">
+                First eligible staff member to accept wins the assignment
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {staffOffers.slice(0, 6).map((offer) => {
+                const isPending = offer.status === "PENDING" && (nowMs === 0 || new Date(offer.expiresAt).getTime() > nowMs);
+                const minsLeft = nowMs === 0 ? 1 : Math.max(0, Math.ceil((new Date(offer.expiresAt).getTime() - nowMs) / 60_000));
+                return (
+                  <div
+                    key={offer.id}
+                    className="min-w-0 rounded-lg border border-border/80 bg-card p-3 text-xs space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="font-semibold truncate">{offer.booking.service.title}</span>
+                      <Badge variant="outline" className="text-[10px] shrink-0">
+                        {offer.booking.deliveryType}
+                      </Badge>
+                    </div>
+                    <div className="text-muted-foreground">
+                      {offer.booking.bookingNumber} • {formatDate(offer.booking.startDate)}
+                      {offer.booking.timeSlot ? ` (${offer.booking.timeSlot})` : ""}
+                    </div>
+                    {offer.booking.issueDescription && (
+                      <p className="text-foreground/90 line-clamp-2 break-words">
+                        Issue: {offer.booking.issueDescription}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <Badge variant="secondary" className="text-[10px]">
+                        {isPending ? `${minsLeft}m left` : offer.status}
+                      </Badge>
+                      {isPending && (
+                        <div className="flex gap-1.5">
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs"
+                            disabled={respondingOfferId === offer.id}
+                            onClick={() => respondToAutoOffer(offer, "ACCEPT")}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs text-destructive"
+                            disabled={respondingOfferId === offer.id}
+                            onClick={() => respondToAutoOffer(offer, "REJECT")}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {role === "STAFF" && bookings.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {(
@@ -1158,6 +1315,46 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                       <div className="col-span-2">
                         <span className="text-muted-foreground block">Assigned Staff</span>
                         <span>{d.staff.name} ({d.staffAssignmentStatus || "PENDING"})</span>
+                      </div>
+                    )}
+                    {role === "PROVIDER" && (d.autoOfferStatus || (d.staffOffers && d.staffOffers.length > 0)) && (
+                      <div className="col-span-2 border-t pt-2 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            Auto-Assignment:{" "}
+                            <strong className="text-foreground">
+                              {d.autoOfferStatus || "NONE"}
+                            </strong>
+                            {d.autoOfferStatus === "SCHEDULED" && d.autoOfferScheduledAt
+                              ? ` (scheduled ${new Date(d.autoOfferScheduledAt).toLocaleTimeString()})`
+                              : ""}
+                          </span>
+                          {(d.autoOfferStatus === "SCHEDULED" || d.autoOfferStatus === "OFFERS_SENT") && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[11px]"
+                              onClick={() => cancelAutoOffersForBooking(d.id)}
+                            >
+                              Cancel Auto-Offers
+                            </Button>
+                          )}
+                        </div>
+                        {d.staffOffers && d.staffOffers.length > 0 && (
+                          <div className="space-y-1">
+                            {d.staffOffers.map((so) => (
+                              <div key={so.id} className="flex items-center justify-between text-[11px] rounded border px-2 py-1">
+                                <span>
+                                  {so.staffMember.name} [{so.staffMember.staffType}] (Attempt #{so.attempt})
+                                </span>
+                                <Badge variant="outline" className="text-[10px]">
+                                  {so.status}
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

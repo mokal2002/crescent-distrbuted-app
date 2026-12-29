@@ -815,4 +815,53 @@ export class StaffService {
 
     return { request: created };
   }
+
+  async getMyOffers(userId: string) {
+    const member = await this.prisma.staffMember.findFirst({
+      where: { userId, isActive: true },
+      select: { id: true, providerId: true, staffType: true },
+    });
+
+    if (!member) {
+      return { offers: [] };
+    }
+
+    const rawOffers = await this.prisma.staffBookingOffer.findMany({
+      where: {
+        staffMemberId: member.id,
+        providerId: member.providerId,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: {
+        booking: {
+          select: {
+            id: true,
+            bookingNumber: true,
+            status: true,
+            deliveryType: true,
+            startDate: true,
+            timeSlot: true,
+            issueDescription: true,
+            servicePinCode: true,
+            service: { select: { id: true, title: true, durationMinutes: true } },
+            provider: { select: { id: true, name: true, businessName: true } },
+          },
+        },
+      },
+    });
+
+    const offers = rawOffers.map((o) => ({
+      ...o,
+      booking: {
+        ...o.booking,
+        issueDescription:
+          o.status === "PENDING" || o.status === "ACCEPTED"
+            ? o.booking.issueDescription
+            : null,
+      },
+    }));
+
+    return { offers };
+  }
 }

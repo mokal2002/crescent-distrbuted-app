@@ -419,6 +419,14 @@ export const bookingCreateSchema = z.object({
   issueDescription: z.string().trim().max(2000).optional(),
 });
 
+export const StaffAssignmentModeSchema = z.enum(["MANUAL", "AUTOMATIC"]);
+
+export const ProviderAssignmentSettingsSchema = z.object({
+  staffAssignmentMode: StaffAssignmentModeSchema,
+  initialOfferDelayMinutes: z.coerce.number().int().min(0).max(1440),
+  staffOfferTimeoutMinutes: z.coerce.number().int().min(1).max(1440),
+});
+
 export const bookingStatusSchema = z.object({
   status: z
     .enum([
@@ -439,6 +447,8 @@ export const bookingStatusSchema = z.object({
   staffId: z.string().nullable().optional(),
   staffAction: z.enum(["ACCEPT", "REJECT"]).optional(),
   staffOfferAction: z.enum(["OFFER", "CANCEL_OFFER"]).optional(),
+  staffOfferId: z.string().min(1).optional(),
+  cancelAutoOffers: z.boolean().optional(),
   staffRejectionReason: z.string().max(500).optional(),
   serviceAddress: z.string().max(300).optional(),
   servicePinCode: z

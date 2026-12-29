@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { prisma } from "./prisma";
 import { processOutboxBatch } from "./notifications-outbox";
+import { processAutoStaffOffersBatch } from "./staff-offers-worker";
 import { createLogger } from "./logger";
 
 const POLL_INTERVAL_MS = Number(process.env.OUTBOX_POLL_INTERVAL_MS || "5000");
@@ -37,6 +38,21 @@ async function main() {
 
   while (!shuttingDown) {
     try {
+      const offerRes = await processAutoStaffOffersBatch(prisma);
+      if (
+        offerRes.dispatchedBookings > 0 ||
+        offerRes.expiredOffers > 0 ||
+        offerRes.exhaustedBookings > 0
+      ) {
+        workerLog.info(
+          {
+            event: "auto_offers_processed",
+            ...offerRes,
+          },
+          "Automatic staff offers batch processed"
+        );
+      }
+
       const res = await processOutboxBatch({ batchSize: BATCH_SIZE });
       if (!runOnce) {
         await writeFile(HEARTBEAT_FILE, new Date().toISOString(), "utf8").catch(() => {});

@@ -110,6 +110,34 @@ export function AvailabilityPanel() {
   const [conflicts, setConflicts] = useState<ConflictItem[]>([]);
   const [conflictOpen, setConflictOpen] = useState(false);
 
+  const [assignmentMode, setAssignmentMode] = useState<"MANUAL" | "AUTOMATIC">("MANUAL");
+  const [initialOfferDelayMinutes, setInitialOfferDelayMinutes] = useState(5);
+  const [staffOfferTimeoutMinutes, setStaffOfferTimeoutMinutes] = useState(5);
+  const [savingAssignment, setSavingAssignment] = useState(false);
+
+  async function saveAssignmentSettings() {
+    setSavingAssignment(true);
+    try {
+      const res = await fetch("/api/provider/assignment-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          staffAssignmentMode: assignmentMode,
+          initialOfferDelayMinutes,
+          staffOfferTimeoutMinutes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Failed to save assignment settings");
+        return;
+      }
+      toast.success("Staff assignment settings saved");
+    } finally {
+      setSavingAssignment(false);
+    }
+  }
+
   async function loadAvailability() {
     try {
       const res = await fetch("/api/provider/availability");
@@ -123,6 +151,15 @@ export function AvailabilityPanel() {
         setMinNoticeMinutes(a.minBookingNoticeMinutes ?? 60);
         setMaxAdvanceDays(a.maxAdvanceBookingDays ?? 90);
         setTimezone(a.timezone || "Asia/Kolkata");
+      }
+      const assignRes = await fetch("/api/provider/assignment-settings");
+      if (assignRes.ok) {
+        const assignData = await assignRes.json();
+        if (assignData.settings) {
+          setAssignmentMode(assignData.settings.staffAssignmentMode || "MANUAL");
+          setInitialOfferDelayMinutes(assignData.settings.initialOfferDelayMinutes ?? 5);
+          setStaffOfferTimeoutMinutes(assignData.settings.staffOfferTimeoutMinutes ?? 5);
+        }
       }
     } finally {
       setLoading(false);
@@ -509,6 +546,72 @@ export function AvailabilityPanel() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Automatic Staff Assignment Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Staff Assignment Automation</CardTitle>
+          <CardDescription>
+            Choose whether confirmed bookings are assigned manually or automatically offered to all eligible staff simultaneously.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="assign-mode">Assignment Mode</Label>
+              <select
+                id="assign-mode"
+                value={assignmentMode}
+                onChange={(e) => setAssignmentMode(e.target.value as "MANUAL" | "AUTOMATIC")}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              >
+                <option value="MANUAL">MANUAL (Assign staff manually)</option>
+                <option value="AUTOMATIC">AUTOMATIC (Offer to all eligible staff)</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="offer-delay">Initial Offer Delay (minutes)</Label>
+              <Input
+                id="offer-delay"
+                type="number"
+                min={0}
+                max={1440}
+                value={initialOfferDelayMinutes}
+                onChange={(e) => setInitialOfferDelayMinutes(Math.max(0, Number(e.target.value) || 0))}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Wait time after provider confirmation before sending offers (0–1440 min).
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="offer-timeout">Staff Response Timeout (minutes)</Label>
+              <Input
+                id="offer-timeout"
+                type="number"
+                min={1}
+                max={1440}
+                value={staffOfferTimeoutMinutes}
+                onChange={(e) => setStaffOfferTimeoutMinutes(Math.max(1, Number(e.target.value) || 1))}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                How long staff have to accept before the offer expires (1–1440 min).
+              </p>
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              onClick={saveAssignmentSettings}
+              disabled={savingAssignment}
+              className="gap-1.5"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingAssignment ? "Saving..." : "Save Assignment Settings"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Conflict Warning Confirmation Dialog */}
       <Dialog open={conflictOpen} onOpenChange={setConflictOpen}>

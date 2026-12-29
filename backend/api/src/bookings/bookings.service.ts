@@ -33,23 +33,35 @@ import { loadApiEnv } from "../config/env";
 import { MailService } from "../mail/mail.service";
 
 function sanitizeBookingForResponse<
-  T extends { capacityReservedStaffId?: unknown; statusHistory?: unknown }
+  T extends {
+    capacityReservedStaffId?: unknown;
+    statusHistory?: unknown;
+    staffOffers?: unknown;
+  }
 >(booking: T, viewerRole?: string): Omit<T, "capacityReservedStaffId"> {
   if (!booking || typeof booking !== "object") return booking;
   const { capacityReservedStaffId: _omit, ...rest } = booking;
-  if (viewerRole === "CUSTOMER" && Array.isArray(rest.statusHistory)) {
+  const hideOffers =
+    viewerRole === "CUSTOMER" || viewerRole === "STAFF";
+  const cleaned = hideOffers
+    ? (() => {
+        const { staffOffers: _so, ...withoutOffers } = rest;
+        return withoutOffers;
+      })()
+    : rest;
+  if (viewerRole === "CUSTOMER" && Array.isArray(cleaned.statusHistory)) {
     return {
-      ...rest,
-      statusHistory: (rest.statusHistory as Record<string, unknown>[]).map(
+      ...cleaned,
+      statusHistory: (cleaned.statusHistory as Record<string, unknown>[]).map(
         (entry) => {
           if (!entry || typeof entry !== "object") return entry;
           const { internalNote: _internal, ...publicEntry } = entry;
           return publicEntry;
         }
       ),
-    };
+    } as Omit<T, "capacityReservedStaffId">;
   }
-  return rest;
+  return cleaned as Omit<T, "capacityReservedStaffId">;
 }
 
 @Injectable()
@@ -127,6 +139,14 @@ export class BookingsService {
             staffAssignmentStatus: "OFFERED",
             status: { notIn: ["COMPLETED", "CANCELLED", "EXPIRED"] },
           },
+          {
+            staffOffers: {
+              some: {
+                staffMemberId: staffRecord.id,
+                status: "PENDING",
+              },
+            },
+          },
         ];
       }
     } else if (user.role === "PROVIDER" || scope === "provider") {
@@ -179,6 +199,21 @@ export class BookingsService {
         },
         review: {
           select: { id: true, rating: true },
+        },
+        staffOffers: {
+          orderBy: { createdAt: "desc" as const },
+          select: {
+            id: true,
+            staffMemberId: true,
+            attempt: true,
+            status: true,
+            expiresAt: true,
+            respondedAt: true,
+            rejectionReason: true,
+            staffMember: {
+              select: { id: true, name: true, staffType: true },
+            },
+          },
         },
       },
     };
@@ -728,6 +763,21 @@ export class BookingsService {
         review: {
           select: { id: true, rating: true, comment: true, reply: true },
         },
+        staffOffers: {
+          orderBy: { createdAt: "desc" as const },
+          select: {
+            id: true,
+            staffMemberId: true,
+            attempt: true,
+            status: true,
+            expiresAt: true,
+            respondedAt: true,
+            rejectionReason: true,
+            staffMember: {
+              select: { id: true, name: true, staffType: true },
+            },
+          },
+        },
       },
     });
 
@@ -752,12 +802,21 @@ export class BookingsService {
     const isAssignedStaff = Boolean(
       myStaff && booking.staffId && booking.staffId === myStaff.id
     );
-    const isEligibleOfferStaff = Boolean(
+    const isAutoOfferedStaff = Boolean(
       myStaff &&
         booking.staffId === null &&
-        booking.staffAssignmentStatus === "OFFERED" &&
+        booking.staffOffers?.some(
+          (o) => o.staffMemberId === myStaff.id && o.status === "PENDING"
+        ) &&
         !["COMPLETED", "CANCELLED", "EXPIRED"].includes(booking.status)
     );
+    const isEligibleOfferStaff =
+      Boolean(
+        myStaff &&
+          booking.staffId === null &&
+          booking.staffAssignmentStatus === "OFFERED" &&
+          !["COMPLETED", "CANCELLED", "EXPIRED"].includes(booking.status)
+      ) || isAutoOfferedStaff;
 
     if (
       !isCustomer &&
@@ -864,9 +923,22 @@ export class BookingsService {
             minBookingNoticeMinutes: true,
             maxAdvanceBookingDays: true,
             timezone: true,
+            staffAssignmentMode: true,
+            initialOfferDelayMinutes: true,
+            staffOfferTimeoutMinutes: true,
           },
         },
         customer: { select: { email: true, name: true } },
+        staffOffers: {
+          where: { status: "PENDING" },
+          select: {
+            id: true,
+            staffMemberId: true,
+            status: true,
+            expiresAt: true,
+            attempt: true,
+          },
+        },
       },
     });
 
@@ -899,12 +971,21 @@ export class BookingsService {
     const isAssignedStaff = Boolean(
       myStaff && booking.staffId && booking.staffId === myStaff.id
     );
-    const isEligibleOfferStaff = Boolean(
+    const isAutoOfferedStaff = Boolean(
       myStaff &&
         booking.staffId === null &&
-        booking.staffAssignmentStatus === "OFFERED" &&
-        parsed.data.staffAction
+        parsed.data.staffAction &&
+        booking.staffOffers.some(
+          (o) => o.staffMemberId === myStaff.id && o.status === "PENDING"
+        )
     );
+    const isEligibleOfferStaff =
+      Boolean(
+        myStaff &&
+          booking.staffId === null &&
+          booking.staffAssignmentStatus === "OFFERED" &&
+          parsed.data.staffAction
+      ) || isAutoOfferedStaff;
 
     if (
       myStaff &&
@@ -933,8 +1014,13 @@ export class BookingsService {
     const confirmationNote = parsed.data.confirmationNote;
     const staffAction = parsed.data.staffAction;
     const staffOfferAction = parsed.data.staffOfferAction;
+    const cancelAutoOffers = Boolean(parsed.data.cancelAutoOffers);
     const isReschedule = Boolean(parsed.data.startDate && parsed.data.timeSlot);
     const isStaffAssign = parsed.data.staffId !== undefined;
+
+    if (cancelAutoOffers && !isProvider && !isAdmin) {
+      throw new AuthApiException("Forbidden", 403);
+    }
 
     if (confirmationMethod && !isProvider && !isAdmin) {
       throw new AuthApiException("Forbidden", 403);
@@ -1471,7 +1557,308 @@ export class BookingsService {
         }
 
         let txBooking;
-        if (staffAction && isEligibleOfferStaff) {
+        const autoOfferOutboxEvents: OutboxEventInput[] = [];
+        const nowTx = new Date();
+        if (staffAction && isAutoOfferedStaff) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`auto_offer:${id}`}))`;
+          const pendingOffer = await tx.staffBookingOffer.findFirst({
+            where: {
+              ...(parsed.data.staffOfferId
+                ? { id: parsed.data.staffOfferId }
+                : {}),
+              bookingId: id,
+              staffMemberId: myStaff!.id,
+              status: "PENDING",
+            },
+          });
+          if (!pendingOffer || pendingOffer.expiresAt <= nowTx) {
+            throw new AuthApiException(
+              "This booking offer is no longer pending or has expired.",
+              409
+            );
+          }
+
+          if (staffAction === "ACCEPT") {
+            const elig = checkStaffServiceEligibility({
+              staffProviderId: booking.providerId,
+              serviceProviderId: booking.providerId,
+              staffIsActive: true,
+              staffUserIsActive: true,
+              staffServiceIds: myStaff!.serviceIds,
+              staffApprovedSkillIds: myStaff!.approvedSkills.map(
+                (sk) => sk.skillId
+              ),
+              serviceId: booking.service.id,
+              serviceRequiredSkillIds: booking.service.requiredSkills.map(
+                (r) => r.skillId
+              ),
+            });
+            if (!elig.eligible) {
+              throw new AuthApiException(
+                elig.reason || "You are not eligible for this service.",
+                409
+              );
+            }
+            const schedCheck = validateSchedulingRules({
+              startAt: targetWin.startAt,
+              endAt: targetWin.endAt,
+              dateKey,
+              service: {
+                id: booking.service.id,
+                openingHours: booking.service.openingHours,
+              },
+              provider: booking.provider,
+              staff: myStaff,
+            });
+            if (!schedCheck.ok) {
+              throw new AuthApiException(schedCheck.error, 409);
+            }
+
+            const guard = await tx.booking.updateMany({
+              where: {
+                id,
+                providerId: myStaff!.providerId,
+                staffId: null,
+                status: { in: ["CONFIRMED", "PAID"] },
+              },
+              data: {
+                staffId: myStaff!.id,
+                capacityReservedStaffId: null,
+                staffAssignmentStatus: "ACCEPTED",
+                autoOfferStatus: "ACCEPTED",
+                autoOfferScheduledAt: null,
+                staffRejectionReason: null,
+                statusHistory: nextHistory,
+              },
+            });
+            if (guard.count === 0) {
+              throw new AuthApiException(
+                "This booking has already been claimed by another staff member.",
+                409
+              );
+            }
+
+            await tx.staffBookingOffer.update({
+              where: { id: pendingOffer.id },
+              data: { status: "ACCEPTED", respondedAt: nowTx },
+            });
+
+            const otherPending = await tx.staffBookingOffer.findMany({
+              where: {
+                bookingId: id,
+                id: { not: pendingOffer.id },
+                status: "PENDING",
+              },
+              include: { staffMember: { select: { userId: true } } },
+            });
+            if (otherPending.length > 0) {
+              await tx.staffBookingOffer.updateMany({
+                where: { id: { in: otherPending.map((o) => o.id) } },
+                data: { status: "WITHDRAWN", respondedAt: nowTx },
+              });
+              for (const wo of otherPending) {
+                if (wo.staffMember.userId) {
+                  autoOfferOutboxEvents.push({
+                    idempotencyKey: `staff_offer:withdrawn:${wo.id}`,
+                    eventType: "STAFF_BOOKING_OFFER_WITHDRAWN",
+                    recipientId: wo.staffMember.userId,
+                    title: `Offer Withdrawn — ${booking.bookingNumber}`,
+                    body: `Booking ${booking.bookingNumber} (${booking.service.title}) was accepted by another staff member.`,
+                    notificationType: "BOOKING",
+                    link: "/dashboard?tab=bookings",
+                  });
+                }
+              }
+            }
+
+            autoOfferOutboxEvents.push({
+              idempotencyKey: `staff_offer:accepted:${pendingOffer.id}`,
+              eventType: "STAFF_BOOKING_OFFER_ACCEPTED",
+              recipientId: booking.providerId,
+              title: `Offer Accepted — ${booking.bookingNumber}`,
+              body: `${myStaff?.name || "Staff"} accepted ${booking.service.title}.`,
+              notificationType: "BOOKING",
+              link: "/dashboard?tab=bookings",
+            });
+            autoOfferOutboxEvents.push({
+              idempotencyKey: `booking:${booking.id}:staffConfirmedCustomer:${eventTs}`,
+              eventType: "STAFF_CONFIRMED_CUSTOMER",
+              recipientId: booking.customerId,
+              title: `Staff Confirmed for ${booking.bookingNumber}`,
+              body: `${myStaff?.name || "A technician"} has confirmed your ${booking.service.title} appointment.`,
+              notificationType: "BOOKING",
+              link: "/dashboard?tab=bookings",
+            });
+            txBooking = await tx.booking.findUniqueOrThrow({ where: { id } });
+          } else {
+            const rejReason =
+              parsed.data.staffRejectionReason?.trim() || "Declined by staff";
+            await tx.staffBookingOffer.update({
+              where: { id: pendingOffer.id },
+              data: {
+                status: "REJECTED",
+                respondedAt: nowTx,
+                rejectionReason: rejReason,
+              },
+            });
+            autoOfferOutboxEvents.push({
+              idempotencyKey: `staff_offer:rejected:${pendingOffer.id}`,
+              eventType: "STAFF_BOOKING_OFFER_REJECTED",
+              recipientId: booking.providerId,
+              title: `Offer Declined — ${booking.bookingNumber}`,
+              body: `${myStaff?.name || "Staff"} declined ${booking.service.title}: ${rejReason}.`,
+              notificationType: "BOOKING",
+              link: "/dashboard?tab=bookings",
+            });
+
+            const remainingPending = await tx.staffBookingOffer.count({
+              where: { bookingId: id, status: "PENDING" },
+            });
+            if (remainingPending === 0) {
+              const allPrior = await tx.staffBookingOffer.findMany({
+                where: { bookingId: id },
+                select: { staffMemberId: true },
+              });
+              const priorSet = new Set(allPrior.map((o) => o.staffMemberId));
+              const providerStaff = await tx.staffMember.findMany({
+                where: { providerId: booking.providerId, isActive: true },
+                select: {
+                  id: true,
+                  name: true,
+                  role: true,
+                  staffType: true,
+                  isActive: true,
+                  userId: true,
+                  workingHours: true,
+                  leaveDates: true,
+                  serviceIds: true,
+                  user: { select: { isActive: true } },
+                  approvedSkills: { select: { skillId: true } },
+                },
+                orderBy: { id: "asc" },
+              });
+              const reqSkillIds = booking.service.requiredSkills.map(
+                (r) => r.skillId
+              );
+              const qualified = getServiceQualifiedStaff(providerStaff, {
+                id: booking.service.id,
+                providerId: booking.providerId,
+                openingHours: booking.service.openingHours,
+                requiredSkillIds: reqSkillIds,
+              });
+              const dayBookings = await tx.booking.findMany({
+                where: {
+                  id: { not: booking.id },
+                  providerId: booking.providerId,
+                  startDate: { gte: dayStart, lte: dayEnd },
+                  status: { notIn: ["CANCELLED", "EXPIRED"] },
+                },
+                select: {
+                  id: true,
+                  serviceId: true,
+                  staffId: true,
+                  capacityReservedStaffId: true,
+                  startDate: true,
+                  endDate: true,
+                  timeSlot: true,
+                  service: { select: { durationMinutes: true } },
+                },
+              });
+              const cap = evaluateSlotCapacity({
+                startAt: targetWin.startAt,
+                endAt: targetWin.endAt,
+                dateKey,
+                service: {
+                  id: booking.service.id,
+                  providerId: booking.providerId,
+                  openingHours: booking.service.openingHours,
+                  requiredSkillIds: reqSkillIds,
+                },
+                provider: {
+                  ...booking.provider,
+                  timezone: booking.provider.timezone ?? "Asia/Kolkata",
+                },
+                totalActiveStaffCount: providerStaff.length,
+                qualifiedStaff: qualified,
+                dayBookings,
+                excludeBookingId: booking.id,
+              });
+              const freshCandidates = cap.freeEligibleStaff.filter(
+                (s) => !priorSet.has(s.id)
+              );
+              if (freshCandidates.length > 0) {
+                const nextAttempt = (booking.autoOfferAttempt ?? 0) + 1;
+                const timeoutMin = Math.max(
+                  1,
+                  booking.provider.staffOfferTimeoutMinutes || 5
+                );
+                const expiresAt = new Date(
+                  nowTx.getTime() + timeoutMin * 60_000
+                );
+                for (const fc of freshCandidates) {
+                  await tx.staffBookingOffer.upsert({
+                    where: {
+                      bookingId_staffMemberId_attempt: {
+                        bookingId: id,
+                        staffMemberId: fc.id,
+                        attempt: nextAttempt,
+                      },
+                    },
+                    create: {
+                      bookingId: id,
+                      staffMemberId: fc.id,
+                      providerId: booking.providerId,
+                      attempt: nextAttempt,
+                      status: "PENDING",
+                      expiresAt,
+                    },
+                    update: {},
+                  });
+                  const fullFc = providerStaff.find((p) => p.id === fc.id);
+                  if (fullFc?.userId) {
+                    autoOfferOutboxEvents.push({
+                      idempotencyKey: `staff_offer:created:${id}:${fc.id}:attempt:${nextAttempt}`,
+                      eventType: "STAFF_BOOKING_OFFER_CREATED",
+                      recipientId: fullFc.userId,
+                      title: `New Booking Offer — ${booking.bookingNumber}`,
+                      body: `${booking.service.title} on ${dateKey} at ${nextTimeSlot || "TBD"}.`,
+                      notificationType: "BOOKING",
+                      link: "/dashboard?tab=bookings",
+                    });
+                  }
+                }
+                await tx.booking.update({
+                  where: { id },
+                  data: {
+                    autoOfferAttempt: nextAttempt,
+                    autoOfferDispatchedAt: nowTx,
+                    autoOfferStatus: "OFFERS_SENT",
+                    statusHistory: nextHistory,
+                  },
+                });
+              } else {
+                await tx.booking.update({
+                  where: { id },
+                  data: {
+                    autoOfferStatus: "EXHAUSTED",
+                    autoOfferScheduledAt: null,
+                    statusHistory: nextHistory,
+                  },
+                });
+                autoOfferOutboxEvents.push({
+                  idempotencyKey: `auto_offer:exhausted:${id}:attempt:${booking.autoOfferAttempt ?? 0}`,
+                  eventType: "PROVIDER_ASSIGNMENT_REQUIRED",
+                  recipientId: booking.providerId,
+                  title: `Manual Assignment Required — ${booking.bookingNumber}`,
+                  body: `All staff declined or no eligible staff remain for ${booking.service.title}. Please assign manually.`,
+                  notificationType: "BOOKING",
+                  link: "/dashboard?tab=bookings",
+                });
+              }
+            }
+            txBooking = await tx.booking.findUniqueOrThrow({ where: { id } });
+          }
+        } else if (staffAction && isEligibleOfferStaff) {
           const offerLock = `offer:${id}`;
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${offerLock}))`;
           if (staffAction === "ACCEPT") {
@@ -1557,6 +1944,20 @@ export class BookingsService {
               confirmedById: booking.confirmedById ?? user.id,
               confirmationMethod:
                 confirmationMethod ?? booking.confirmationMethod ?? null,
+              ...(booking.staffId === null &&
+              booking.provider.staffAssignmentMode === "AUTOMATIC"
+                ? {
+                    autoOfferStatus: "SCHEDULED",
+                    autoOfferScheduledAt: new Date(
+                      Date.now() +
+                        Math.max(
+                          0,
+                          booking.provider.initialOfferDelayMinutes ?? 5
+                        ) *
+                          60_000
+                    ),
+                  }
+                : {}),
               startDate: nextStartDate,
               endDate: nextEndDate,
               timeSlot: nextTimeSlot,
@@ -1582,6 +1983,61 @@ export class BookingsService {
             txBooking = await tx.booking.findUniqueOrThrow({ where: { id } });
           }
         } else {
+          const shouldWithdrawOffers =
+            nextStatus === "CANCELLED" ||
+            nextStatus === "EXPIRED" ||
+            cancelAutoOffers ||
+            Boolean(isStaffAssign && validatedStaff) ||
+            isReschedule;
+
+          if (shouldWithdrawOffers) {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`auto_offer:${id}`}))`;
+            const pendingToWithdraw = await tx.staffBookingOffer.findMany({
+              where: { bookingId: id, status: "PENDING" },
+              include: { staffMember: { select: { userId: true } } },
+            });
+            if (pendingToWithdraw.length > 0) {
+              await tx.staffBookingOffer.updateMany({
+                where: { id: { in: pendingToWithdraw.map((o) => o.id) } },
+                data: { status: "WITHDRAWN", respondedAt: nowTx },
+              });
+              for (const wo of pendingToWithdraw) {
+                if (wo.staffMember.userId) {
+                  autoOfferOutboxEvents.push({
+                    idempotencyKey: `staff_offer:withdrawn:${wo.id}`,
+                    eventType: "STAFF_BOOKING_OFFER_WITHDRAWN",
+                    recipientId: wo.staffMember.userId,
+                    title: `Offer Withdrawn — ${booking.bookingNumber}`,
+                    body: `Automatic offer for ${booking.bookingNumber} (${booking.service.title}) was withdrawn.`,
+                    notificationType: "BOOKING",
+                    link: "/dashboard?tab=bookings",
+                  });
+                }
+              }
+            }
+          }
+
+          const rescheduleAutoFields =
+            isReschedule &&
+            booking.provider.staffAssignmentMode === "AUTOMATIC" &&
+            ["CONFIRMED", "PAID"].includes(nextStatus) &&
+            !validatedStaff &&
+            !booking.staffId
+              ? {
+                  autoOfferStatus: "SCHEDULED",
+                  autoOfferScheduledAt: new Date(
+                    Date.now() +
+                      Math.max(
+                        0,
+                        booking.provider.initialOfferDelayMinutes ?? 5
+                      ) *
+                        60_000
+                  ),
+                }
+              : isReschedule
+                ? { autoOfferStatus: null, autoOfferScheduledAt: null }
+                : {};
+
           txBooking = await tx.booking.update({
             where: { id },
             data: {
@@ -1598,34 +2054,52 @@ export class BookingsService {
                 ? { servicePinCode: parsed.data.servicePinCode.trim() || null }
                 : {}),
               ...(nextStatus === "CANCELLED" || nextStatus === "EXPIRED"
-                ? { capacityReservedStaffId: null }
-                : staffOfferAction
+                ? {
+                    capacityReservedStaffId: null,
+                    autoOfferStatus: "CANCELLED",
+                    autoOfferScheduledAt: null,
+                  }
+                : cancelAutoOffers
                   ? {
-                      staffId: null,
-                      capacityReservedStaffId:
-                        booking.capacityReservedStaffId ??
-                        booking.staffId ??
-                        null,
-                      staffAssignmentStatus:
-                        staffOfferAction === "OFFER" ? "OFFERED" : "NONE",
-                      staffRejectionReason: null,
+                      autoOfferStatus: "CANCELLED",
+                      autoOfferScheduledAt: null,
                     }
-                  : isStaffAssign
+                  : staffOfferAction
                     ? {
-                        staffId: validatedStaff ? validatedStaff.id : null,
-                        capacityReservedStaffId: validatedStaff
-                          ? null
-                          : (booking.capacityReservedStaffId ??
-                            booking.staffId ??
-                            null),
-                        staffAssignmentStatus: validatedStaff
-                          ? "PENDING"
-                          : "NONE",
+                        staffId: null,
+                        capacityReservedStaffId:
+                          booking.capacityReservedStaffId ??
+                          booking.staffId ??
+                          null,
+                        staffAssignmentStatus:
+                          staffOfferAction === "OFFER" ? "OFFERED" : "NONE",
                         staffRejectionReason: null,
                       }
-                    : rescheduleReservedStaffId !== undefined
-                      ? { capacityReservedStaffId: rescheduleReservedStaffId }
-                      : {}),
+                    : isStaffAssign
+                      ? {
+                          staffId: validatedStaff ? validatedStaff.id : null,
+                          capacityReservedStaffId: validatedStaff
+                            ? null
+                            : (booking.capacityReservedStaffId ??
+                              booking.staffId ??
+                              null),
+                          ...(validatedStaff
+                            ? {
+                                autoOfferStatus: "ACCEPTED",
+                                autoOfferScheduledAt: null,
+                              }
+                            : {}),
+                          staffAssignmentStatus: validatedStaff
+                            ? "PENDING"
+                            : "NONE",
+                          staffRejectionReason: null,
+                        }
+                      : rescheduleReservedStaffId !== undefined
+                        ? {
+                            capacityReservedStaffId: rescheduleReservedStaffId,
+                            ...rescheduleAutoFields,
+                          }
+                        : rescheduleAutoFields),
               statusHistory: nextHistory,
             },
           });
@@ -1653,7 +2127,7 @@ export class BookingsService {
           });
         }
 
-        const outboxEvents: OutboxEventInput[] = [];
+        const outboxEvents: OutboxEventInput[] = [...autoOfferOutboxEvents];
         if (staffOfferAction === "OFFER") {
           const activeTeam = await tx.staffMember.findMany({
             where: {
@@ -1674,7 +2148,7 @@ export class BookingsService {
               link: "/dashboard?tab=bookings",
             });
           }
-        } else if (staffAction) {
+        } else if (staffAction && !isAutoOfferedStaff) {
           outboxEvents.push({
             idempotencyKey: `booking:${booking.id}:staffAction:${staffAction}:${user.id}:${eventTs}`,
             eventType:

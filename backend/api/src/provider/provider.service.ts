@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { ProviderAssignmentSettingsSchema } from "@crescent/shared";
 import { z } from "zod";
 import { PRISMA_CLIENT } from "../auth/auth.service";
 import { AuthApiException, type SessionUser } from "../auth/auth.types";
@@ -122,6 +123,51 @@ export class ProviderService {
         timezone: provider.timezone,
       },
     };
+  }
+
+  async getAssignmentSettings(userId: string) {
+    const provider = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        staffAssignmentMode: true,
+        initialOfferDelayMinutes: true,
+        staffOfferTimeoutMinutes: true,
+      },
+    });
+
+    return {
+      settings: {
+        staffAssignmentMode: provider.staffAssignmentMode,
+        initialOfferDelayMinutes: provider.initialOfferDelayMinutes,
+        staffOfferTimeoutMinutes: provider.staffOfferTimeoutMinutes,
+      },
+    };
+  }
+
+  async updateAssignmentSettings(userId: string, body: unknown) {
+    const parsed = ProviderAssignmentSettingsSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new AuthApiException(
+        parsed.error.issues[0]?.message || "Invalid assignment settings",
+        400
+      );
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        staffAssignmentMode: parsed.data.staffAssignmentMode,
+        initialOfferDelayMinutes: parsed.data.initialOfferDelayMinutes,
+        staffOfferTimeoutMinutes: parsed.data.staffOfferTimeoutMinutes,
+      },
+      select: {
+        staffAssignmentMode: true,
+        initialOfferDelayMinutes: true,
+        staffOfferTimeoutMinutes: true,
+      },
+    });
+
+    return { settings: updated };
   }
 
   async updateAvailability(userId: string, body: unknown) {

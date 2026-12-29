@@ -191,6 +191,22 @@ export class StaffController {
     }
   }
 
+  @Get("offers")
+  @Roles("STAFF")
+  @ApiOperation({ summary: "List automatic booking offers for the authenticated staff member" })
+  async getMyOffers(
+    @CurrentAuth() auth: SessionContext,
+    @Req() req: AuthRequest,
+    @Res() res: Response
+  ) {
+    try {
+      const result = await this.staffService.getMyOffers(auth.user.id);
+      res.status(200).json(result);
+    } catch (err) {
+      this.handleError(res, err, "Failed to load staff offers", req.requestId);
+    }
+  }
+
   @Post("me/skill-requests")
   @Roles("STAFF")
   @ApiOperation({ summary: "Submit a staff skill-change request for provider approval" })

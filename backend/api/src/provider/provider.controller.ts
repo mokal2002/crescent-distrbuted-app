@@ -95,6 +95,52 @@ export class ProviderController {
     }
   }
 
+  @Get("assignment-settings")
+  @ApiOperation({ summary: "Get provider automatic staff assignment settings" })
+  async getAssignmentSettings(
+    @CurrentAuth() auth: SessionContext,
+    @Req() req: AuthRequest,
+    @Res() res: Response
+  ) {
+    try {
+      const result = await this.providerService.getAssignmentSettings(
+        auth.user.id
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      this.handleError(
+        res,
+        err,
+        "Failed to load assignment settings",
+        req.requestId
+      );
+    }
+  }
+
+  @Put("assignment-settings")
+  @ApiOperation({ summary: "Update provider automatic staff assignment settings" })
+  async updateAssignmentSettings(
+    @CurrentAuth() auth: SessionContext,
+    @Body() body: unknown,
+    @Req() req: AuthRequest,
+    @Res() res: Response
+  ) {
+    try {
+      const result = await this.providerService.updateAssignmentSettings(
+        auth.user.id,
+        body
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      this.handleError(
+        res,
+        err,
+        "Failed to save assignment settings",
+        req.requestId
+      );
+    }
+  }
+
   @Get("verification")
   @ApiOperation({ summary: "Get provider verification status and requests" })
   async getVerification(
