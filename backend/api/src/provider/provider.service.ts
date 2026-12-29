@@ -1,6 +1,9 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { ProviderAssignmentSettingsSchema } from "@crescent/shared";
+import {
+  ProviderAssignmentSettingsSchema,
+  ProviderTravelSettingsSchema,
+} from "@crescent/shared";
 import { z } from "zod";
 import { PRISMA_CLIENT } from "../auth/auth.service";
 import { AuthApiException, type SessionUser } from "../auth/auth.types";
@@ -164,6 +167,48 @@ export class ProviderService {
         staffAssignmentMode: true,
         initialOfferDelayMinutes: true,
         staffOfferTimeoutMinutes: true,
+      },
+    });
+
+    return { settings: updated };
+  }
+
+  async getTravelSettings(userId: string) {
+    const provider = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        travelCalculationMode: true,
+        fixedTravelBufferMinutes: true,
+        travelSafetyMarginMinutes: true,
+        travelFallbackBufferMinutes: true,
+      },
+    });
+
+    return { settings: provider };
+  }
+
+  async updateTravelSettings(userId: string, body: unknown) {
+    const parsed = ProviderTravelSettingsSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new AuthApiException(
+        parsed.error.issues[0]?.message || "Invalid travel settings",
+        400
+      );
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        travelCalculationMode: parsed.data.travelCalculationMode,
+        fixedTravelBufferMinutes: parsed.data.fixedTravelBufferMinutes,
+        travelSafetyMarginMinutes: parsed.data.travelSafetyMarginMinutes,
+        travelFallbackBufferMinutes: parsed.data.travelFallbackBufferMinutes,
+      },
+      select: {
+        travelCalculationMode: true,
+        fixedTravelBufferMinutes: true,
+        travelSafetyMarginMinutes: true,
+        travelFallbackBufferMinutes: true,
       },
     });
 

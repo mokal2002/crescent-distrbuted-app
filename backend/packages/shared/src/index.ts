@@ -417,6 +417,17 @@ export const bookingCreateSchema = z.object({
     .or(z.literal("")),
   notes: z.string().max(1000).optional(),
   issueDescription: z.string().trim().max(2000).optional(),
+  serviceLatitude: z.coerce.number().min(-90).max(90).optional(),
+  serviceLongitude: z.coerce.number().min(-180).max(180).optional(),
+});
+
+export const TravelCalculationModeSchema = z.enum(["FIXED", "DISTANCE_BASED"]);
+
+export const ProviderTravelSettingsSchema = z.object({
+  travelCalculationMode: TravelCalculationModeSchema,
+  fixedTravelBufferMinutes: z.coerce.number().int().min(0).max(240),
+  travelSafetyMarginMinutes: z.coerce.number().int().min(0).max(120),
+  travelFallbackBufferMinutes: z.coerce.number().int().min(0).max(360),
 });
 
 export const StaffAssignmentModeSchema = z.enum(["MANUAL", "AUTOMATIC"]);

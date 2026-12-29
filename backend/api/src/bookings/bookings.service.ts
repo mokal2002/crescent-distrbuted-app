@@ -27,20 +27,30 @@ import {
 import {
   acquireCapacityLocksInTx,
   evaluateSlotCapacity,
+  evaluateSlotCapacityWithTravel,
   getServiceQualifiedStaff,
 } from "../common/capacity";
+import { isValidCoordinates } from "../common/routing";
+import { validateStaffTravelItinerary } from "../common/travel";
 import { loadApiEnv } from "../config/env";
 import { MailService } from "../mail/mail.service";
 
 function sanitizeBookingForResponse<
   T extends {
     capacityReservedStaffId?: unknown;
+    serviceLatitude?: unknown;
+    serviceLongitude?: unknown;
     statusHistory?: unknown;
     staffOffers?: unknown;
   }
->(booking: T, viewerRole?: string): Omit<T, "capacityReservedStaffId"> {
+>(booking: T, viewerRole?: string): Omit<T, "capacityReservedStaffId" | "serviceLatitude" | "serviceLongitude"> {
   if (!booking || typeof booking !== "object") return booking;
-  const { capacityReservedStaffId: _omit, ...rest } = booking;
+  const {
+    capacityReservedStaffId: _omit,
+    serviceLatitude: _omitLat,
+    serviceLongitude: _omitLon,
+    ...rest
+  } = booking;
   const hideOffers =
     viewerRole === "CUSTOMER" || viewerRole === "STAFF";
   const cleaned = hideOffers
@@ -59,9 +69,9 @@ function sanitizeBookingForResponse<
           return publicEntry;
         }
       ),
-    } as Omit<T, "capacityReservedStaffId">;
+    } as unknown as Omit<T, "capacityReservedStaffId" | "serviceLatitude" | "serviceLongitude">;
   }
-  return cleaned as Omit<T, "capacityReservedStaffId">;
+  return cleaned as unknown as Omit<T, "capacityReservedStaffId" | "serviceLatitude" | "serviceLongitude">;
 }
 
 @Injectable()
@@ -304,6 +314,8 @@ export class BookingsService {
       servicePinCode,
       notes,
       issueDescription,
+      serviceLatitude,
+      serviceLongitude,
     } = parsed.data;
 
     const rawBody =
@@ -340,6 +352,10 @@ export class BookingsService {
             minBookingNoticeMinutes: true,
             maxAdvanceBookingDays: true,
             timezone: true,
+            travelCalculationMode: true,
+            fixedTravelBufferMinutes: true,
+            travelSafetyMarginMinutes: true,
+            travelFallbackBufferMinutes: true,
           },
         },
       },
@@ -370,11 +386,24 @@ export class BookingsService {
       );
     }
 
+    let effectiveLat: number | null =
+      serviceLatitude !== undefined &&
+      serviceLongitude !== undefined &&
+      isValidCoordinates({ lat: serviceLatitude, lon: serviceLongitude })
+        ? serviceLatitude
+        : null;
+    let effectiveLon: number | null =
+      effectiveLat !== null && serviceLongitude !== undefined
+        ? serviceLongitude
+        : null;
+
     if (service.deliveryType === "REMOTE") {
       effectiveAddress = null;
       effectivePinCode = null;
       effectiveSavedAddressId = null;
       addressSnapshot = undefined;
+      effectiveLat = null;
+      effectiveLon = null;
     } else {
       if (savedAddressId) {
         const savedAddr = await this.prisma.customerAddress.findUnique({
@@ -386,6 +415,15 @@ export class BookingsService {
         effectiveAddress = formatCustomerAddress(savedAddr);
         effectivePinCode = savedAddr.pinCode;
         addressSnapshot = buildAddressSnapshot(savedAddr);
+        if (
+          isValidCoordinates({
+            lat: savedAddr.latitude ?? undefined,
+            lon: savedAddr.longitude ?? undefined,
+          })
+        ) {
+          effectiveLat = savedAddr.latitude!;
+          effectiveLon = savedAddr.longitude!;
+        }
       }
 
       const pinCheck = isServiceAvailableInPinCode(
@@ -550,6 +588,9 @@ export class BookingsService {
             serviceId: true,
             staffId: true,
             capacityReservedStaffId: true,
+            deliveryType: true,
+            serviceLatitude: true,
+            serviceLongitude: true,
             startDate: true,
             endDate: true,
             timeSlot: true,
@@ -561,12 +602,13 @@ export class BookingsService {
           ? providerStaff.find((s) => s.id === staffId) || null
           : null;
 
-        const cap = evaluateSlotCapacity({
+        const cap = await evaluateSlotCapacityWithTravel({
           startAt,
           endAt,
           dateKey,
           service: {
             id: service.id,
+            deliveryType: service.deliveryType,
             providerId: service.providerId,
             openingHours: service.openingHours,
             requiredSkillIds,
@@ -579,6 +621,10 @@ export class BookingsService {
           qualifiedStaff,
           dayBookings: providerDayBookings,
           selectedStaff: txSelectedStaff,
+          proposedCoords:
+            effectiveLat !== null && effectiveLon !== null
+              ? { lat: effectiveLat, lon: effectiveLon }
+              : null,
         });
 
         if (cap.availableCapacity <= 0) {
@@ -608,6 +654,8 @@ export class BookingsService {
             serviceAddress: effectiveAddress,
             servicePinCode: effectivePinCode,
             savedAddressId: effectiveSavedAddressId,
+            serviceLatitude: effectiveLat,
+            serviceLongitude: effectiveLon,
             deliveryType: service.deliveryType,
             ...(addressSnapshot
               ? { addressSnapshot: addressSnapshot as Prisma.InputJsonValue }
@@ -926,6 +974,10 @@ export class BookingsService {
             staffAssignmentMode: true,
             initialOfferDelayMinutes: true,
             staffOfferTimeoutMinutes: true,
+            travelCalculationMode: true,
+            fixedTravelBufferMinutes: true,
+            travelSafetyMarginMinutes: true,
+            travelFallbackBufferMinutes: true,
           },
         },
         customer: { select: { email: true, name: true } },
@@ -1466,6 +1518,9 @@ export class BookingsService {
               serviceId: true,
               staffId: true,
               capacityReservedStaffId: true,
+              deliveryType: true,
+              serviceLatitude: true,
+              serviceLongitude: true,
               startDate: true,
               endDate: true,
               timeSlot: true,
@@ -1477,12 +1532,13 @@ export class BookingsService {
             ? providerStaff.find((s) => s.id === effectiveStaffId) || null
             : null;
 
-          const cap = evaluateSlotCapacity({
+          const cap = await evaluateSlotCapacityWithTravel({
             startAt: targetWin.startAt,
             endAt: targetWin.endAt,
             dateKey,
             service: {
               id: booking.service.id,
+              deliveryType: booking.service.deliveryType,
               providerId: booking.providerId,
               openingHours: booking.service.openingHours,
               requiredSkillIds,
@@ -1495,6 +1551,15 @@ export class BookingsService {
             qualifiedStaff,
             dayBookings: providerDayBookings,
             selectedStaff: txSelectedStaff,
+            proposedCoords:
+              booking.serviceLatitude !== null &&
+              booking.serviceLongitude !== null &&
+              isValidCoordinates({
+                lat: booking.serviceLatitude,
+                lon: booking.serviceLongitude,
+              })
+                ? { lat: booking.serviceLatitude, lon: booking.serviceLongitude }
+                : null,
             excludeBookingId: booking.id,
           });
 
@@ -1551,6 +1616,71 @@ export class BookingsService {
           if (staffBusy) {
             throw new AuthApiException(
               "This staff member already has an overlapping booking at that time.",
+              409
+            );
+          }
+
+          const staffTravelBookings = await tx.booking.findMany({
+            where: {
+              id: { not: booking.id },
+              providerId: booking.providerId,
+              OR: [
+                { staffId: staffToCheck },
+                { capacityReservedStaffId: staffToCheck },
+              ],
+              startDate: { gte: dayStart, lte: dayEnd },
+              status: { notIn: ["CANCELLED", "EXPIRED"] },
+            },
+            select: {
+              id: true,
+              staffId: true,
+              capacityReservedStaffId: true,
+              deliveryType: true,
+              serviceLatitude: true,
+              serviceLongitude: true,
+              startDate: true,
+              endDate: true,
+              timeSlot: true,
+              service: { select: { durationMinutes: true } },
+            },
+          });
+
+          const travelRes = await validateStaffTravelItinerary({
+            staffId: staffToCheck,
+            staffDayBookings: staffTravelBookings,
+            proposed: {
+              startAt: targetWin.startAt,
+              endAt: targetWin.endAt,
+              deliveryType: booking.service.deliveryType,
+              coords:
+                booking.serviceLatitude !== null &&
+                booking.serviceLongitude !== null &&
+                isValidCoordinates({
+                  lat: booking.serviceLatitude,
+                  lon: booking.serviceLongitude,
+                })
+                  ? {
+                      lat: booking.serviceLatitude,
+                      lon: booking.serviceLongitude,
+                    }
+                  : null,
+            },
+            travelConfig: {
+              travelCalculationMode:
+                booking.provider.travelCalculationMode ?? "FIXED",
+              fixedTravelBufferMinutes:
+                booking.provider.fixedTravelBufferMinutes ?? 30,
+              travelSafetyMarginMinutes:
+                booking.provider.travelSafetyMarginMinutes ?? 15,
+              travelFallbackBufferMinutes:
+                booking.provider.travelFallbackBufferMinutes ?? 60,
+            },
+            excludeBookingId: booking.id,
+          });
+          if (!travelRes.ok) {
+            throw new AuthApiException(
+              travelRes.reason ||
+                "Selected staff has insufficient travel time for this appointment.",
               409
             );
           }

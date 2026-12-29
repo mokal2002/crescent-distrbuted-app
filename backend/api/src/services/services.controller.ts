@@ -99,7 +99,14 @@ export class ServicesController {
   @ApiOperation({ summary: "Get available booking slots for a service and date" })
   async availability(
     @Param("id") id: string,
-    @Query() query: { date?: string; staffId?: string; durationMinutes?: string },
+    @Query()
+    query: {
+      date?: string;
+      staffId?: string;
+      durationMinutes?: string;
+      lat?: string;
+      lon?: string;
+    },
     @Req() req: AuthRequest,
     @Res() res: Response
   ): Promise<void> {

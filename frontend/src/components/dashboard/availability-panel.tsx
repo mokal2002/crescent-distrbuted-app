@@ -115,6 +115,36 @@ export function AvailabilityPanel() {
   const [staffOfferTimeoutMinutes, setStaffOfferTimeoutMinutes] = useState(5);
   const [savingAssignment, setSavingAssignment] = useState(false);
 
+  const [travelMode, setTravelMode] = useState<"FIXED" | "DISTANCE_BASED">("FIXED");
+  const [fixedTravelBufferMinutes, setFixedTravelBufferMinutes] = useState(30);
+  const [travelSafetyMarginMinutes, setTravelSafetyMarginMinutes] = useState(15);
+  const [travelFallbackBufferMinutes, setTravelFallbackBufferMinutes] = useState(60);
+  const [savingTravel, setSavingTravel] = useState(false);
+
+  async function saveTravelSettings() {
+    setSavingTravel(true);
+    try {
+      const res = await fetch("/api/provider/travel-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          travelCalculationMode: travelMode,
+          fixedTravelBufferMinutes,
+          travelSafetyMarginMinutes,
+          travelFallbackBufferMinutes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Failed to save travel settings");
+        return;
+      }
+      toast.success("Onsite travel settings saved");
+    } finally {
+      setSavingTravel(false);
+    }
+  }
+
   async function saveAssignmentSettings() {
     setSavingAssignment(true);
     try {
@@ -159,6 +189,16 @@ export function AvailabilityPanel() {
           setAssignmentMode(assignData.settings.staffAssignmentMode || "MANUAL");
           setInitialOfferDelayMinutes(assignData.settings.initialOfferDelayMinutes ?? 5);
           setStaffOfferTimeoutMinutes(assignData.settings.staffOfferTimeoutMinutes ?? 5);
+        }
+      }
+      const travelRes = await fetch("/api/provider/travel-settings");
+      if (travelRes.ok) {
+        const travelData = await travelRes.json();
+        if (travelData.settings) {
+          setTravelMode(travelData.settings.travelCalculationMode || "FIXED");
+          setFixedTravelBufferMinutes(travelData.settings.fixedTravelBufferMinutes ?? 30);
+          setTravelSafetyMarginMinutes(travelData.settings.travelSafetyMarginMinutes ?? 15);
+          setTravelFallbackBufferMinutes(travelData.settings.travelFallbackBufferMinutes ?? 60);
         }
       }
     } finally {
@@ -608,6 +648,77 @@ export function AvailabilityPanel() {
             >
               <Save className="h-3.5 w-3.5" />
               {savingAssignment ? "Saving..." : "Save Assignment Settings"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Onsite Travel Buffer & Distance-Based Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Onsite Travel Buffer &amp; Distance Scheduling</CardTitle>
+          <CardDescription>
+            FIXED applies a constant travel buffer between consecutive onsite bookings. DISTANCE_BASED estimates road travel ETA between customer locations plus your safety margin (using the fallback buffer if coordinates or routing are unavailable).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="travel-mode">Travel Mode</Label>
+              <select
+                id="travel-mode"
+                value={travelMode}
+                onChange={(e) => setTravelMode(e.target.value as "FIXED" | "DISTANCE_BASED")}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              >
+                <option value="FIXED">FIXED (Constant buffer)</option>
+                <option value="DISTANCE_BASED">DISTANCE_BASED (Road ETA + margin)</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fixed-travel-buf">Fixed Travel Buffer (min)</Label>
+              <Input
+                id="fixed-travel-buf"
+                type="number"
+                min={0}
+                max={240}
+                value={fixedTravelBufferMinutes}
+                onChange={(e) => setFixedTravelBufferMinutes(Math.max(0, Number(e.target.value) || 0))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="travel-margin">Safety Margin (min)</Label>
+              <Input
+                id="travel-margin"
+                type="number"
+                min={0}
+                max={120}
+                value={travelSafetyMarginMinutes}
+                onChange={(e) => setTravelSafetyMarginMinutes(Math.max(0, Number(e.target.value) || 0))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="travel-fallback">Fallback Buffer (min)</Label>
+              <Input
+                id="travel-fallback"
+                type="number"
+                min={0}
+                max={360}
+                value={travelFallbackBufferMinutes}
+                onChange={(e) => setTravelFallbackBufferMinutes(Math.max(0, Number(e.target.value) || 0))}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              onClick={saveTravelSettings}
+              disabled={savingTravel}
+              className="gap-1.5"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingTravel ? "Saving..." : "Save Travel Settings"}
             </Button>
           </div>
         </CardContent>

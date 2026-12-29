@@ -5,6 +5,11 @@ import {
   intervalsOverlap,
   validateSchedulingRules,
 } from "./scheduling";
+import { type GeoCoordinates } from "./routing";
+import {
+  validateStaffTravelItinerary,
+  type ProviderTravelConfig,
+} from "./travel";
 
 export interface CapacityStaffMember {
   id: string;
@@ -24,6 +29,9 @@ export interface CapacityBookingRecord {
   serviceId: string;
   staffId: string | null;
   capacityReservedStaffId: string | null;
+  deliveryType?: string;
+  serviceLatitude?: number | null;
+  serviceLongitude?: number | null;
   startDate: Date;
   endDate: Date | null;
   timeSlot: string | null;
@@ -45,6 +53,10 @@ export interface CapacityProviderContext {
   minBookingNoticeMinutes: number;
   maxAdvanceBookingDays: number;
   timezone: string;
+  travelCalculationMode?: "FIXED" | "DISTANCE_BASED";
+  fixedTravelBufferMinutes?: number;
+  travelSafetyMarginMinutes?: number;
+  travelFallbackBufferMinutes?: number;
 }
 
 export interface SlotCapacityResult {
@@ -309,4 +321,85 @@ export async function acquireCapacityLocksInTx(
   for (const sid of sortedUniqueIds) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`staff:${sid}:${params.dateKey}`}))`;
   }
+}
+
+/**
+ * Evaluates Step 4 dynamic staff slot capacity AND Step 7 per-staff
+ * onsite travel itinerary constraints (FIXED or DISTANCE_BASED + fallback).
+ */
+export async function evaluateSlotCapacityWithTravel(params: {
+  startAt: Date;
+  endAt: Date;
+  dateKey: string;
+  service: CapacityServiceContext & { deliveryType?: "REMOTE" | "ONSITE" | string };
+  provider: CapacityProviderContext;
+  totalActiveStaffCount: number;
+  qualifiedStaff: CapacityStaffMember[];
+  dayBookings: CapacityBookingRecord[];
+  selectedStaff?: CapacityStaffMember | null;
+  proposedCoords?: GeoCoordinates | null;
+  excludeBookingId?: string;
+}): Promise<SlotCapacityResult> {
+  const base = evaluateSlotCapacity(params);
+  if (base.isSoloProvider || base.freeEligibleStaff.length === 0) {
+    return base;
+  }
+
+  const travelConfig: ProviderTravelConfig = {
+    travelCalculationMode: params.provider.travelCalculationMode ?? "FIXED",
+    fixedTravelBufferMinutes: params.provider.fixedTravelBufferMinutes ?? 30,
+    travelSafetyMarginMinutes: params.provider.travelSafetyMarginMinutes ?? 15,
+    travelFallbackBufferMinutes:
+      params.provider.travelFallbackBufferMinutes ?? 60,
+  };
+
+  const proposedDeliveryType =
+    params.service.deliveryType === "REMOTE" ? "REMOTE" : "ONSITE";
+  const travelDayBookings = params.dayBookings.map((b) => ({
+    ...b,
+    deliveryType: b.deliveryType === "REMOTE" ? "REMOTE" : "ONSITE",
+  }));
+
+  const checks = await Promise.all(
+    base.freeEligibleStaff.map(async (st) => {
+      const res = await validateStaffTravelItinerary({
+        staffId: st.id,
+        staffDayBookings: travelDayBookings,
+        proposed: {
+          startAt: params.startAt,
+          endAt: params.endAt,
+          deliveryType: proposedDeliveryType,
+          coords: params.proposedCoords ?? null,
+        },
+        travelConfig,
+        excludeBookingId: params.excludeBookingId,
+      });
+      return { st, ok: res.ok };
+    })
+  );
+
+  const travelEligibleFree = checks.filter((c) => c.ok).map((c) => c.st);
+  const availableCapacity = Math.max(
+    0,
+    travelEligibleFree.length - base.legacyUnassignedCount
+  );
+  const occupiedCapacity = Math.max(
+    0,
+    base.eligibleCapacity - availableCapacity
+  );
+
+  let unavailableReason = base.unavailableReason;
+  if (availableCapacity === 0 && base.freeEligibleStaff.length > 0) {
+    unavailableReason = params.selectedStaff
+      ? "Selected staff has insufficient travel time"
+      : "No staff available for this travel window";
+  }
+
+  return {
+    ...base,
+    occupiedCapacity,
+    availableCapacity,
+    freeEligibleStaff: travelEligibleFree,
+    unavailableReason,
+  };
 }

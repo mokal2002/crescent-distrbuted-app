@@ -141,6 +141,50 @@ export class ProviderController {
     }
   }
 
+  @Get("travel-settings")
+  @ApiOperation({ summary: "Get provider onsite travel buffer settings" })
+  async getTravelSettings(
+    @CurrentAuth() auth: SessionContext,
+    @Req() req: AuthRequest,
+    @Res() res: Response
+  ) {
+    try {
+      const result = await this.providerService.getTravelSettings(auth.user.id);
+      res.status(200).json(result);
+    } catch (err) {
+      this.handleError(
+        res,
+        err,
+        "Failed to load travel settings",
+        req.requestId
+      );
+    }
+  }
+
+  @Put("travel-settings")
+  @ApiOperation({ summary: "Update provider onsite travel buffer settings" })
+  async updateTravelSettings(
+    @CurrentAuth() auth: SessionContext,
+    @Body() body: unknown,
+    @Req() req: AuthRequest,
+    @Res() res: Response
+  ) {
+    try {
+      const result = await this.providerService.updateTravelSettings(
+        auth.user.id,
+        body
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      this.handleError(
+        res,
+        err,
+        "Failed to save travel settings",
+        req.requestId
+      );
+    }
+  }
+
   @Get("verification")
   @ApiOperation({ summary: "Get provider verification status and requests" })
   async getVerification(

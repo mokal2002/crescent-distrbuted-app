@@ -21,9 +21,10 @@ import {
   computeBookingWindow,
 } from "../common/scheduling";
 import {
-  evaluateSlotCapacity,
+  evaluateSlotCapacityWithTravel,
   getServiceQualifiedStaff,
 } from "../common/capacity";
+import { isValidCoordinates } from "../common/routing";
 
 @Injectable()
 export class ServicesService {
@@ -535,11 +536,22 @@ export class ServicesService {
 
   async getAvailability(
     id: string,
-    query: { date?: string; staffId?: string; durationMinutes?: string }
+    query: {
+      date?: string;
+      staffId?: string;
+      durationMinutes?: string;
+      lat?: string;
+      lon?: string;
+    }
   ) {
     const dateParam = query.date;
     const staffId = query.staffId || "";
     const durationOverride = Number(query.durationMinutes || "0");
+    const parsedLat = query.lat !== undefined ? Number(query.lat) : undefined;
+    const parsedLon = query.lon !== undefined ? Number(query.lon) : undefined;
+    const proposedCoords = isValidCoordinates({ lat: parsedLat, lon: parsedLon })
+      ? { lat: parsedLat!, lon: parsedLon! }
+      : null;
 
     if (!dateParam || !/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
       throw new AuthApiException("Valid YYYY-MM-DD date is required", 400);
@@ -549,6 +561,7 @@ export class ServicesService {
       where: { OR: [{ id }, { slug: id }] },
       select: {
         id: true,
+        deliveryType: true,
         durationMinutes: true,
         openingHours: true,
         providerId: true,
@@ -563,6 +576,10 @@ export class ServicesService {
             minBookingNoticeMinutes: true,
             maxAdvanceBookingDays: true,
             timezone: true,
+            travelCalculationMode: true,
+            fixedTravelBufferMinutes: true,
+            travelSafetyMarginMinutes: true,
+            travelFallbackBufferMinutes: true,
             staffMembers: {
               where: { isActive: true },
               select: {
@@ -606,6 +623,9 @@ export class ServicesService {
         serviceId: true,
         staffId: true,
         capacityReservedStaffId: true,
+        deliveryType: true,
+        serviceLatitude: true,
+        serviceLongitude: true,
         startDate: true,
         endDate: true,
         timeSlot: true,
@@ -628,35 +648,39 @@ export class ServicesService {
       ? service.provider.staffMembers.find((s) => s.id === staffId) || null
       : null;
 
-    const slots = STANDARD_TIME_SLOTS.map((slot) => {
-      const win = computeBookingWindow(dateParam, slot, duration);
-      const cap = evaluateSlotCapacity({
-        startAt: win.startAt,
-        endAt: win.endAt,
-        dateKey: win.dateKey,
-        service: {
-          id: service.id,
-          providerId: service.providerId,
-          openingHours: service.openingHours,
-          requiredSkillIds,
-        },
-        provider: service.provider,
-        totalActiveStaffCount,
-        qualifiedStaff,
-        dayBookings,
-        selectedStaff,
-      });
+    const slots = await Promise.all(
+      STANDARD_TIME_SLOTS.map(async (slot) => {
+        const win = computeBookingWindow(dateParam, slot, duration);
+        const cap = await evaluateSlotCapacityWithTravel({
+          startAt: win.startAt,
+          endAt: win.endAt,
+          dateKey: win.dateKey,
+          service: {
+            id: service.id,
+            deliveryType: service.deliveryType,
+            providerId: service.providerId,
+            openingHours: service.openingHours,
+            requiredSkillIds,
+          },
+          provider: service.provider,
+          totalActiveStaffCount,
+          qualifiedStaff,
+          dayBookings,
+          selectedStaff,
+          proposedCoords,
+        });
 
-      return {
-        timeSlot: slot,
-        available: cap.availableCapacity > 0,
-        availableCapacity: cap.availableCapacity,
-        eligibleCapacity: cap.eligibleCapacity,
-        ...(cap.availableCapacity === 0 && cap.unavailableReason
-          ? { reason: cap.unavailableReason }
-          : {}),
-      };
-    });
+        return {
+          timeSlot: slot,
+          available: cap.availableCapacity > 0,
+          availableCapacity: cap.availableCapacity,
+          eligibleCapacity: cap.eligibleCapacity,
+          ...(cap.availableCapacity === 0 && cap.unavailableReason
+            ? { reason: cap.unavailableReason }
+            : {}),
+        };
+      })
+    );
 
     const eligibleStaff = qualifiedStaff.map((s) => ({
       id: s.id,

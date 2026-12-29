@@ -110,6 +110,11 @@ enum StaffBookingOfferStatus {
   WITHDRAWN
 }
 
+enum TravelCalculationMode {
+  FIXED
+  DISTANCE_BASED
+}
+
 model User {
   id                  String    @id @default(cuid())
   email               String    @unique
@@ -150,6 +155,10 @@ model User {
   staffAssignmentMode      StaffAssignmentMode @default(MANUAL)
   initialOfferDelayMinutes Int                 @default(5)
   staffOfferTimeoutMinutes Int                 @default(5)
+  travelCalculationMode    TravelCalculationMode @default(FIXED)
+  fixedTravelBufferMinutes Int                   @default(30)
+  travelSafetyMarginMinutes Int                  @default(15)
+  travelFallbackBufferMinutes Int                @default(60)
   wpUserId            Int?      @unique
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -366,6 +375,8 @@ model Booking {
   serviceAddress        String?
   servicePinCode        String?
   savedAddressId        String?
+  serviceLatitude       Float?
+  serviceLongitude      Float?
   addressSnapshot       Json?
   staffAssignmentStatus String        @default("NONE")
   staffRejectionReason  String?       @db.Text
@@ -991,6 +1002,8 @@ model CustomerAddress {
   state         String
   country       String   @default("India")
   pinCode       String
+  latitude      Float?
+  longitude     Float?
   instructions  String?  @db.Text
   isDefault     Boolean  @default(false)
   createdAt     DateTime @default(now())

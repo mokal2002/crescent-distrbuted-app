@@ -176,6 +176,10 @@ export async function dispatchOfferBatchForBookingInTx(
           bookingBufferMinutes: true,
           holidayDates: true,
           staffOfferTimeoutMinutes: true,
+          travelCalculationMode: true,
+          fixedTravelBufferMinutes: true,
+          travelSafetyMarginMinutes: true,
+          travelFallbackBufferMinutes: true,
         },
       },
       staffOffers: {
@@ -242,6 +246,9 @@ export async function dispatchOfferBatchForBookingInTx(
       id: true,
       staffId: true,
       capacityReservedStaffId: true,
+      deliveryType: true,
+      serviceLatitude: true,
+      serviceLongitude: true,
       startDate: true,
       endDate: true,
       timeSlot: true,
@@ -265,7 +272,7 @@ export async function dispatchOfferBatchForBookingInTx(
   }
 
   const reqSkillIds = booking.service.requiredSkills.map((r) => r.skillId);
-  const eligibleStaff = staffList.filter((s) => {
+  const baseEligibleStaff = staffList.filter((s) => {
     if (excludedStaffIds.has(s.id)) return false;
     if (!s.isActive) return false;
     if (s.user && !s.user.isActive) return false;
@@ -279,6 +286,135 @@ export async function dispatchOfferBatchForBookingInTx(
     if (busyStaffIds.has(s.id)) return false;
     return true;
   });
+
+  // Step 7: Filter out staff whose itinerary violates ONSITE travel buffer
+  const travelMode = booking.provider.travelCalculationMode ?? "FIXED";
+  const fixedBuf = booking.provider.fixedTravelBufferMinutes ?? 30;
+  const safetyMargin = booking.provider.travelSafetyMarginMinutes ?? 15;
+  const fallbackBuf = booking.provider.travelFallbackBufferMinutes ?? 60;
+
+  async function requiredTravelMins(
+    lat1?: number | null,
+    lon1?: number | null,
+    lat2?: number | null,
+    lon2?: number | null
+  ): Promise<number> {
+    if (travelMode === "FIXED") return fixedBuf;
+    if (
+      typeof lat1 !== "number" ||
+      typeof lon1 !== "number" ||
+      typeof lat2 !== "number" ||
+      typeof lon2 !== "number"
+    ) {
+      return fallbackBuf;
+    }
+    if (Math.abs(lat1 - lat2) < 0.0001 && Math.abs(lon1 - lon2) < 0.0001) {
+      return safetyMargin;
+    }
+    const baseUrl = process.env.ROUTING_PROVIDER_URL?.trim();
+    if (!baseUrl) return fallbackBuf;
+    try {
+      const cleanBase = baseUrl.replace(/\/+$/, "");
+      const url = cleanBase.includes("/route/v1")
+        ? `${cleanBase}/${lon1},${lat1};${lon2},${lat2}?overview=false`
+        : `${cleanBase}?fromLat=${lat1}&fromLon=${lon1}&toLat=${lat2}&toLon=${lon2}`;
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(
+          Number(process.env.ROUTING_TIMEOUT_MS || "4000") || 4000
+        ),
+      });
+      if (!res.ok) return fallbackBuf;
+      const d = (await res.json()) as {
+        routes?: { duration?: number }[];
+        durationMinutes?: number;
+      };
+      const mins =
+        typeof d.durationMinutes === "number"
+          ? d.durationMinutes
+          : typeof d.routes?.[0]?.duration === "number"
+            ? d.routes[0].duration / 60
+            : null;
+      return mins !== null && Number.isFinite(mins)
+        ? Math.ceil(mins) + safetyMargin
+        : fallbackBuf;
+    } catch {
+      return fallbackBuf;
+    }
+  }
+
+  const eligibleStaff: typeof baseEligibleStaff = [];
+  for (const st of baseEligibleStaff) {
+    const items = [
+      ...dayBookings
+        .filter((b) => (b.staffId ?? b.capacityReservedStaffId) === st.id)
+        .map((b) => {
+          const bw = getWindow(
+            b.startDate,
+            b.endDate,
+            b.timeSlot,
+            b.service.durationMinutes || 60
+          );
+          return {
+            id: b.id,
+            deliveryType: b.deliveryType === "REMOTE" ? "REMOTE" : "ONSITE",
+            startAt: bw.startAt,
+            endAt: bw.endAt,
+            lat: b.serviceLatitude,
+            lon: b.serviceLongitude,
+          };
+        }),
+      {
+        id: "__proposed__",
+        deliveryType: booking.service.deliveryType === "REMOTE" ? "REMOTE" : "ONSITE",
+        startAt: win.startAt,
+        endAt: win.endAt,
+        lat: booking.serviceLatitude,
+        lon: booking.serviceLongitude,
+      },
+    ].sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+
+    const ons = items.filter((it) => it.deliveryType === "ONSITE");
+    let travelOk = true;
+    for (let i = 0; i < ons.length - 1; i++) {
+      const p = ons[i];
+      const n = ons[i + 1];
+      if (
+        p.id !== "__proposed__" &&
+        n.id !== "__proposed__" &&
+        !(
+          win.startAt.getTime() >= p.endAt.getTime() &&
+          win.endAt.getTime() <= n.startAt.getTime()
+        )
+      ) {
+        continue;
+      }
+      const reqMins = await requiredTravelMins(p.lat, p.lon, n.lat, n.lon);
+      if (reqMins <= 0) continue;
+      const between = items
+        .filter(
+          (it) =>
+            it.id !== p.id &&
+            it.id !== n.id &&
+            it.endAt.getTime() > p.endAt.getTime() &&
+            it.startAt.getTime() < n.startAt.getTime()
+        )
+        .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+      let cur = p.endAt.getTime();
+      let maxGap = 0;
+      for (const b of between) {
+        const s = Math.max(p.endAt.getTime(), b.startAt.getTime());
+        const e = Math.min(n.startAt.getTime(), b.endAt.getTime());
+        if (s > cur) maxGap = Math.max(maxGap, s - cur);
+        cur = Math.max(cur, e);
+      }
+      if (n.startAt.getTime() > cur) maxGap = Math.max(maxGap, n.startAt.getTime() - cur);
+      if (maxGap < reqMins * 60_000) {
+        travelOk = false;
+        break;
+      }
+    }
+    if (travelOk) eligibleStaff.push(st);
+  }
 
   const nextAttempt = (booking.autoOfferAttempt ?? 0) + 1;
 
