@@ -341,7 +341,11 @@ model Booking {
   platformFee           Decimal       @db.Decimal(10, 2) @default(0)
   providerEarnings      Decimal       @db.Decimal(10, 2) @default(0)
   notes                 String?       @db.Text
+  issueDescription      String?       @db.Text
   cancellationReason    String?       @db.Text
+  confirmationMethod    String?
+  confirmedAt           DateTime?
+  confirmedById         String?
   serviceAddress        String?
   servicePinCode        String?
   savedAddressId        String?

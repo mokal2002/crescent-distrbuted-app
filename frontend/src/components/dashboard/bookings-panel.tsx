@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, CreditCard, Check, X, Star, Clock, RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Calendar, CreditCard, Check, X, Star, Clock, RotateCcw, Phone, MessageSquare, CheckCircle2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyStateCard } from "@/components/cards/empty-state-card";
@@ -33,6 +34,7 @@ interface BookingItem {
   bookingNumber: string;
   status: string;
   paymentStatus: string;
+  deliveryType?: "REMOTE" | "ONSITE";
   startDate: string;
   timeSlot: string | null;
   totalPrice: string | number;
@@ -43,7 +45,7 @@ interface BookingItem {
     slug: string;
     requiredSkills?: { skill: { id: string; name: string } }[];
   };
-  customer: { id: string; name: string; email: string };
+  customer: { id: string; name: string; email: string; phone?: string | null };
   provider: { id: string; name: string; businessName: string | null };
   staff?: { id: string; name: string; role?: string | null; staffType?: "REGULAR" | "FREELANCER" } | null;
   staffAssignmentStatus?: string;
@@ -51,8 +53,59 @@ interface BookingItem {
   serviceAddress?: string | null;
   servicePinCode?: string | null;
   notes?: string | null;
-  statusHistory?: { status?: string; staffAssignmentStatus?: string; actorRole?: string; note?: string; at?: string }[];
+  issueDescription?: string | null;
+  confirmationMethod?: "PHONE" | "WHATSAPP" | "IN_APP_CHAT" | null;
+  confirmedAt?: string | null;
+  confirmedById?: string | null;
+  statusHistory?: { status?: string; staffAssignmentStatus?: string; confirmationMethod?: string; actorRole?: string; note?: string; at?: string }[];
   review?: { id: string; rating: number } | null;
+}
+
+function buildTelHref(phone?: string | null): string | null {
+  if (!phone) return null;
+  const trimmed = phone.trim();
+  const hasPlus = trimmed.startsWith("+");
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 7) return null;
+  return `tel:${hasPlus ? "+" : ""}${digits}`;
+}
+
+function buildWhatsAppHref(
+  phone?: string | null,
+  bookingNumber?: string,
+  serviceTitle?: string
+): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 7) return null;
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  const text = encodeURIComponent(
+    `Hi, regarding your Crescent booking ${bookingNumber || ""} (${serviceTitle || "Service"}).`
+  );
+  return `https://wa.me/${normalized}?text=${text}`;
+}
+
+function formatStatusLabel(status: string): string {
+  switch (status) {
+    case "PENDING":
+      return "Awaiting Provider Confirmation";
+    case "PAY_TO_CONFIRM":
+      return "Awaiting Payment / Confirmation";
+    case "PAID":
+      return "Paid • Awaiting Confirmation";
+    case "CONFIRMED":
+      return "Confirmed";
+    case "IN_PROGRESS":
+      return "In Progress";
+    case "COMPLETED":
+      return "Completed";
+    case "CANCELLED":
+      return "Cancelled";
+    case "EXPIRED":
+      return "Expired";
+    default:
+      return status.replaceAll("_", " ");
+  }
 }
 
 const RESCHEDULE_SLOTS = ["09:00 AM", "10:30 AM", "12:00 PM", "02:00 PM", "03:30 PM", "05:00 PM"];
@@ -68,6 +121,7 @@ const statusColors: Record<string, string> = {
 };
 
 export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF" | "ADMIN" | "SUPER_ADMIN" }) {
+  const router = useRouter();
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [reviewTarget, setReviewTarget] = useState<BookingItem | null>(null);
@@ -118,6 +172,10 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
   const [refundReason, setRefundReason] = useState("");
   const [staffFilter, setStaffFilter] = useState<"all" | "offered" | "pending" | "active" | "completed">("all");
   const [historyTarget, setHistoryTarget] = useState<BookingItem | null>(null);
+  const [confirmMethod, setConfirmMethod] = useState<"PHONE" | "WHATSAPP" | "IN_APP_CHAT">("PHONE");
+  const [confirmNote, setConfirmNote] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailPayload, setDetailPayload] = useState<{
     booking?: BookingItem & {
@@ -164,6 +222,58 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
     }, 0);
     return () => clearTimeout(t);
   }, [role]);
+
+  async function confirmAppointment(b: BookingItem) {
+    setConfirming(true);
+    try {
+      const res = await fetch(`/api/bookings/${b.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "CONFIRMED",
+          confirmationMethod: confirmMethod,
+          confirmationNote: confirmNote.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Could not confirm booking");
+        return;
+      }
+      toast.success(`Appointment confirmed via ${confirmMethod.replaceAll("_", " ")}`);
+      setConfirmNote("");
+      setHistoryTarget(null);
+      loadBookings();
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  async function openInAppChat(b: BookingItem) {
+    setOpeningChat(true);
+    try {
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientId: b.customer.id,
+          serviceId: b.service.id,
+          content: `Hi ${b.customer.name}, I am reviewing your booking ${b.bookingNumber} (${b.service.title}) for ${formatDate(b.startDate)}${b.timeSlot ? ` at ${b.timeSlot}` : ""}.`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Could not open chat");
+        return;
+      }
+      const convoId = data.conversationId || data.message?.conversationId;
+      setConfirmMethod("IN_APP_CHAT");
+      setHistoryTarget(null);
+      router.push(convoId ? `/dashboard?tab=messages&conversationId=${encodeURIComponent(convoId)}` : "/dashboard?tab=messages");
+    } finally {
+      setOpeningChat(false);
+    }
+  }
 
   async function updateStatus(id: string, status: string, cancellationReason?: string) {
     const res = await fetch(`/api/bookings/${id}`, {
@@ -383,6 +493,57 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {role === "PROVIDER" && (() => {
+          const pendingConfirmations = bookings.filter((b) =>
+            ["PENDING", "PAY_TO_CONFIRM", "PAID"].includes(b.status)
+          );
+          if (pendingConfirmations.length === 0) return null;
+          return (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3.5 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold">
+                  Pending Provider Confirmation ({pendingConfirmations.length})
+                </p>
+                <span className="text-xs text-muted-foreground">
+                  Review issue &amp; contact customer before confirming
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {pendingConfirmations.slice(0, 4).map((b) => (
+                  <div
+                    key={`pending-${b.id}`}
+                    className="min-w-0 rounded-lg border border-border/80 bg-card p-3 text-xs space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="font-semibold truncate">{b.service.title}</span>
+                      <Badge variant="outline" className="text-[10px] shrink-0">
+                        {b.deliveryType || "ONSITE"}
+                      </Badge>
+                    </div>
+                    <div className="text-muted-foreground break-words">
+                      {b.customer.name}
+                      {b.customer.phone ? ` • ${b.customer.phone}` : ""} • {formatDate(b.startDate)}
+                      {b.timeSlot ? ` (${b.timeSlot})` : ""}
+                    </div>
+                    {b.issueDescription && (
+                      <p className="text-foreground/90 line-clamp-2 break-words">
+                        Issue: {b.issueDescription}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <Badge variant="secondary" className={`max-w-full truncate ${statusColors[b.status] || "bg-muted"}`}>
+                        {formatStatusLabel(b.status)}
+                      </Badge>
+                      <Button size="sm" variant="outline" className="h-7 text-xs shrink-0" onClick={() => openBookingDetails(b)}>
+                        Review &amp; Confirm
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
         {role === "STAFF" && bookings.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {(
@@ -925,6 +1086,9 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                     <div>
                       <span className="text-muted-foreground block">Service</span>
                       <span className="font-medium">{d.service.title}</span>
+                      <Badge variant="outline" className="text-[10px] ml-1.5">
+                        {d.deliveryType || "ONSITE"}
+                      </Badge>
                     </div>
                     <div>
                       <span className="text-muted-foreground block">Amount &amp; Payment</span>
@@ -938,8 +1102,14 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                     <div>
                       <span className="text-muted-foreground block">Booking Status</span>
                       <Badge variant="secondary" className={statusColors[d.status] || "bg-muted"}>
-                        {d.status.replaceAll("_", " ")}
+                        {formatStatusLabel(d.status)}
                       </Badge>
+                      {d.confirmedAt && (
+                        <span className="block text-[10px] text-muted-foreground mt-0.5">
+                          Confirmed {formatDate(d.confirmedAt)}
+                          {d.confirmationMethod ? ` via ${d.confirmationMethod.replaceAll("_", " ")}` : ""}
+                        </span>
+                      )}
                     </div>
                     <div>
                       <span className="text-muted-foreground block">Provider</span>
@@ -948,6 +1118,11 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                     <div>
                       <span className="text-muted-foreground block">Customer</span>
                       <span>{d.customer.name}</span>
+                      {!masked && d.customer.phone && (
+                        <span className="block text-[11px] text-muted-foreground">
+                          {d.customer.phone}
+                        </span>
+                      )}
                       {masked && (
                         <span className="block text-[10px] text-amber-600 dark:text-amber-400">
                           Contact &amp; street masked until offer accepted
@@ -957,10 +1132,28 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                     <div className="col-span-2">
                       <span className="text-muted-foreground block">Service Address</span>
                       <span>
-                        {d.serviceAddress || (d.servicePinCode ? `PIN ${d.servicePinCode}` : "Not provided")}
-                        {d.serviceAddress && d.servicePinCode ? ` (PIN ${d.servicePinCode})` : ""}
+                        {d.deliveryType === "REMOTE"
+                          ? "Remote Service (no onsite address required)"
+                          : d.serviceAddress || (d.servicePinCode ? `PIN ${d.servicePinCode}` : "Not provided")}
+                        {d.deliveryType !== "REMOTE" && d.serviceAddress && d.servicePinCode ? ` (PIN ${d.servicePinCode})` : ""}
                       </span>
                     </div>
+                    {!masked && (d.issueDescription || d.notes) && (
+                      <div className="col-span-2 space-y-1.5 border-t pt-2">
+                        {d.issueDescription && (
+                          <div>
+                            <span className="text-muted-foreground block">Technical Issue Description</span>
+                            <p className="text-foreground whitespace-pre-wrap">{d.issueDescription}</p>
+                          </div>
+                        )}
+                        {d.notes && (
+                          <div>
+                            <span className="text-muted-foreground block">Customer Notes</span>
+                            <p className="text-foreground whitespace-pre-wrap">{d.notes}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {d.staff && (
                       <div className="col-span-2">
                         <span className="text-muted-foreground block">Assigned Staff</span>
@@ -968,6 +1161,98 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                       </div>
                     )}
                   </div>
+
+                  {role === "PROVIDER" && !["COMPLETED", "CANCELLED", "EXPIRED"].includes(d.status) && (() => {
+                    const telHref = buildTelHref(d.customer.phone);
+                    const waHref = buildWhatsAppHref(d.customer.phone, d.bookingNumber, d.service.title);
+                    const canConfirm = !["CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "EXPIRED"].includes(d.status);
+                    return (
+                      <div className="rounded-lg border p-3 space-y-3 bg-muted/10">
+                        <div className="space-y-1.5">
+                          <p className="font-semibold text-xs">Contact Customer</p>
+                          <div className="flex flex-wrap gap-2">
+                            {telHref ? (
+                              <a
+                                href={telHref}
+                                onClick={() => setConfirmMethod("PHONE")}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+                              >
+                                <Phone className="h-3.5 w-3.5" /> Call Customer
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-dashed px-2.5 py-1.5 text-xs text-muted-foreground">
+                                <Phone className="h-3.5 w-3.5" /> No phone number
+                              </span>
+                            )}
+                            {waHref && (
+                              <a
+                                href={waHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => setConfirmMethod("WHATSAPP")}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+                              >
+                                WhatsApp
+                              </a>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={openingChat}
+                              onClick={() => openInAppChat(d)}
+                              className="h-7 gap-1.5 text-xs"
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" />
+                              {openingChat ? "Opening..." : "Crescent Chat"}
+                            </Button>
+                          </div>
+                        </div>
+
+                        {canConfirm && (
+                          <div className="space-y-2 border-t pt-2.5">
+                            <p className="font-semibold text-xs">Confirm Appointment</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(
+                                [
+                                  ["PHONE", "Phone"],
+                                  ["WHATSAPP", "WhatsApp"],
+                                  ["IN_APP_CHAT", "Crescent Chat"],
+                                ] as const
+                              ).map(([m, label]) => (
+                                <Button
+                                  key={m}
+                                  type="button"
+                                  size="sm"
+                                  variant={confirmMethod === m ? "default" : "outline"}
+                                  onClick={() => setConfirmMethod(m)}
+                                  className="h-7 text-xs"
+                                >
+                                  {label}
+                                </Button>
+                              ))}
+                            </div>
+                            <Input
+                              placeholder="Optional internal confirmation note (hidden from customer)"
+                              value={confirmNote}
+                              onChange={(e) => setConfirmNote(e.target.value)}
+                              className="h-8 text-xs"
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={confirming}
+                              onClick={() => confirmAppointment(d)}
+                              className="w-full gap-1.5"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {confirming ? "Confirming..." : `Confirm Appointment (${confirmMethod.replaceAll("_", " ")})`}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="space-y-2">
                     <p className="font-semibold text-xs">Status History</p>

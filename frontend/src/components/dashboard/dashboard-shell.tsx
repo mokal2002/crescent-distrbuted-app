@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   CalendarCheck,
@@ -52,14 +52,19 @@ const triggerClass =
   "shrink-0 lg:w-full lg:justify-start gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-[state=active]:!bg-primary data-[state=active]:!text-primary-foreground data-[state=active]:shadow-xs transition-none";
 
 export function DashboardShell({ user }: { user: DashboardUser }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
-  const defaultTab =
-    searchParams.get("tab") || (isAdmin ? "admin" : "bookings");
+  const activeTab = searchParams.get("tab") || (isAdmin ? "admin" : "bookings");
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <Tabs defaultValue={defaultTab} orientation="vertical" className="flex flex-col lg:flex-row gap-6 items-start">
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => router.replace(`/dashboard?tab=${encodeURIComponent(next)}`, { scroll: false })}
+        orientation="vertical"
+        className="flex flex-col lg:flex-row gap-6 items-start"
+      >
         {/* Super Admin-style Vertical Sidebar */}
         <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden lg:sticky lg:top-24">
           <div className="p-4 border-b border-border/80 bg-muted/30">

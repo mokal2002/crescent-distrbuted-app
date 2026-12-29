@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { MessageSquare, Send } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,12 @@ interface Conversation {
 }
 
 export function MessagesPanel({ currentUserId }: { currentUserId: string }) {
+  const searchParams = useSearchParams();
+  const requestedConvoId = searchParams.get("conversationId");
   const [convos, setConvos] = useState<Conversation[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const activeId = selectedId ?? requestedConvoId ?? convos[0]?.id ?? null;
+  const setActiveId = setSelectedId;
   const [thread, setThread] = useState<
     { id: string; content: string; senderId: string; sender: { name: string } }[]
   >([]);

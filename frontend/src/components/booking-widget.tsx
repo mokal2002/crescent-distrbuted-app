@@ -63,6 +63,7 @@ export function BookingWidget({
   const [useManualAddress, setUseManualAddress] = useState(false);
   const [addAddressOpen, setAddAddressOpen] = useState(false);
   const [notes, setNotes] = useState("");
+  const [issueDescription, setIssueDescription] = useState("");
   const [bookedHours, setBookedHours] = useState(() => Math.max(1, Math.round(durationMinutes / 60)));
   const [loading, setLoading] = useState(false);
   const [availLoading, setAvailLoading] = useState(false);
@@ -197,6 +198,7 @@ export function BookingWidget({
               }
             : {}),
           notes,
+          issueDescription: issueDescription.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -497,11 +499,26 @@ export function BookingWidget({
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="booking-notes">Notes for Provider</Label>
+            <Label htmlFor="booking-issue">Describe Your Technical Issue</Label>
+            <Textarea
+              id="booking-issue"
+              rows={3}
+              maxLength={2000}
+              placeholder="Describe the problem, affected device/equipment, error messages, or symptoms..."
+              value={issueDescription}
+              onChange={(e) => setIssueDescription(e.target.value)}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Shared only with your provider and assigned technician. Do not include passwords, OTPs, or sensitive credentials.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="booking-notes">Notes for Provider (Optional)</Label>
             <Textarea
               id="booking-notes"
-              rows={3}
-              placeholder="Describe any special requirements or access instructions..."
+              rows={2}
+              placeholder="Any access instructions or scheduling preferences..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />

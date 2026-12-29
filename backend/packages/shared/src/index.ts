@@ -396,6 +396,12 @@ export function buildAddressSnapshot(addr: AddressFields & { id?: string }) {
   };
 }
 
+export const ConfirmationMethodSchema = z.enum([
+  "PHONE",
+  "WHATSAPP",
+  "IN_APP_CHAT",
+]);
+
 export const bookingCreateSchema = z.object({
   serviceId: z.string().min(1, "Service is required"),
   startDate: z.string().min(1, "Date is required"),
@@ -410,6 +416,7 @@ export const bookingCreateSchema = z.object({
     .optional()
     .or(z.literal("")),
   notes: z.string().max(1000).optional(),
+  issueDescription: z.string().trim().max(2000).optional(),
 });
 
 export const bookingStatusSchema = z.object({
@@ -427,6 +434,8 @@ export const bookingStatusSchema = z.object({
     ])
     .optional(),
   cancellationReason: z.string().max(500).optional(),
+  confirmationMethod: ConfirmationMethodSchema.optional(),
+  confirmationNote: z.string().trim().max(500).optional(),
   staffId: z.string().nullable().optional(),
   staffAction: z.enum(["ACCEPT", "REJECT"]).optional(),
   staffOfferAction: z.enum(["OFFER", "CANCEL_OFFER"]).optional(),

@@ -32,11 +32,23 @@ import {
 import { loadApiEnv } from "../config/env";
 import { MailService } from "../mail/mail.service";
 
-function sanitizeBookingForResponse<T extends { capacityReservedStaffId?: unknown }>(
-  booking: T
-): Omit<T, "capacityReservedStaffId"> {
+function sanitizeBookingForResponse<
+  T extends { capacityReservedStaffId?: unknown; statusHistory?: unknown }
+>(booking: T, viewerRole?: string): Omit<T, "capacityReservedStaffId"> {
   if (!booking || typeof booking !== "object") return booking;
   const { capacityReservedStaffId: _omit, ...rest } = booking;
+  if (viewerRole === "CUSTOMER" && Array.isArray(rest.statusHistory)) {
+    return {
+      ...rest,
+      statusHistory: (rest.statusHistory as Record<string, unknown>[]).map(
+        (entry) => {
+          if (!entry || typeof entry !== "object") return entry;
+          const { internalNote: _internal, ...publicEntry } = entry;
+          return publicEntry;
+        }
+      ),
+    };
+  }
   return rest;
 }
 
@@ -181,13 +193,14 @@ export class BookingsService {
       : [await this.prisma.booking.findMany(bookingQuery), 0];
 
     const sanitizedBookings = bookings.map((b) => {
-      const clean = sanitizeBookingForResponse(b);
+      const clean = sanitizeBookingForResponse(b, user.role);
       if (user.role === "STAFF" && staffRecord) {
         const isAssignedToMe = clean.staffId === staffRecord!.id;
         if (!isAssignedToMe) {
           return {
             ...clean,
             serviceAddress: null,
+            issueDescription: null,
             customer: {
               id: clean.customer.id,
               name: "Customer",
@@ -255,6 +268,7 @@ export class BookingsService {
       serviceAddress,
       servicePinCode,
       notes,
+      issueDescription,
     } = parsed.data;
 
     const rawBody =
@@ -578,6 +592,7 @@ export class BookingsService {
             platformFee: pricing.platformFee,
             providerEarnings: pricing.providerEarnings,
             notes: notes?.trim() || null,
+            issueDescription: issueDescription?.trim() || null,
             statusHistory: [
               {
                 status: initialStatus,
@@ -670,7 +685,7 @@ export class BookingsService {
       "Booking created"
     );
 
-    return { booking: sanitizeBookingForResponse(booking) };
+    return { booking: sanitizeBookingForResponse(booking, user.role) };
   }
 
   async getBookingById(user: SessionUser, id: string) {
@@ -781,11 +796,12 @@ export class BookingsService {
       },
     });
 
-    const cleanBooking = sanitizeBookingForResponse(booking);
+    const cleanBooking = sanitizeBookingForResponse(booking, user.role);
     const responseBooking = maskCustomerForOffer
       ? {
           ...cleanBooking,
           serviceAddress: null,
+          issueDescription: null,
           addressSnapshot: cleanBooking.servicePinCode
             ? { pinCode: cleanBooking.servicePinCode }
             : null,
@@ -913,10 +929,19 @@ export class BookingsService {
     }
 
     const rawNextStatus = parsed.data.status;
+    const confirmationMethod = parsed.data.confirmationMethod;
+    const confirmationNote = parsed.data.confirmationNote;
     const staffAction = parsed.data.staffAction;
     const staffOfferAction = parsed.data.staffOfferAction;
     const isReschedule = Boolean(parsed.data.startDate && parsed.data.timeSlot);
     const isStaffAssign = parsed.data.staffId !== undefined;
+
+    if (confirmationMethod && !isProvider && !isAdmin) {
+      throw new AuthApiException("Forbidden", 403);
+    }
+    if (confirmationNote && !isProvider && !isAdmin) {
+      throw new AuthApiException("Forbidden", 403);
+    }
 
     if (staffOfferAction && !isProvider && !isAdmin) {
       throw new AuthApiException(
@@ -947,6 +972,42 @@ export class BookingsService {
         ? "PAY_TO_CONFIRM"
         : rawNextStatus
       : booking.status;
+
+    if (
+      confirmationMethod &&
+      nextStatus !== "CONFIRMED" &&
+      booking.status !== "CONFIRMED"
+    ) {
+      throw new AuthApiException(
+        "Confirmation method can only be recorded when confirming a booking.",
+        400
+      );
+    }
+
+    const isConfirming =
+      nextStatus === "CONFIRMED" && booking.status !== "CONFIRMED";
+
+    if (
+      nextStatus === "CONFIRMED" &&
+      ["CANCELLED", "EXPIRED", "COMPLETED"].includes(booking.status)
+    ) {
+      throw new AuthApiException(
+        "Cannot confirm a booking that is already cancelled, expired, or completed.",
+        409
+      );
+    }
+
+    // Idempotent duplicate confirmation
+    if (
+      rawNextStatus === "CONFIRMED" &&
+      booking.status === "CONFIRMED" &&
+      !isReschedule &&
+      !isStaffAssign &&
+      !staffAction &&
+      !staffOfferAction
+    ) {
+      return { booking: sanitizeBookingForResponse(booking, user.role) };
+    }
 
     if (
       (isAssignedStaff || isEligibleOfferStaff) &&
@@ -996,7 +1057,7 @@ export class BookingsService {
 
     if (
       rawNextStatus &&
-      ["PAID", "CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(nextStatus) &&
+      ["PAID", "IN_PROGRESS", "COMPLETED"].includes(nextStatus) &&
       booking.paymentStatus !== "PAID"
     ) {
       throw new AuthApiException(
@@ -1211,7 +1272,11 @@ export class BookingsService {
             ? `Rescheduled to ${nextStartDate
                 .toISOString()
                 .slice(0, 10)} ${nextTimeSlot}`
-            : `Status changed to ${nextStatus}`;
+            : isConfirming
+              ? confirmationMethod
+                ? `Appointment confirmed by provider via ${confirmationMethod}`
+                : "Appointment confirmed by provider"
+              : `Status changed to ${nextStatus}`;
 
     const nextAssignmentStatus = staffOfferAction
       ? staffOfferAction === "OFFER"
@@ -1234,6 +1299,10 @@ export class BookingsService {
       {
         status: nextStatus,
         staffAssignmentStatus: nextAssignmentStatus,
+        ...(isConfirming && confirmationMethod ? { confirmationMethod } : {}),
+        ...(isConfirming && confirmationNote
+          ? { internalNote: confirmationNote }
+          : {}),
         actorId: user.id,
         actorRole: user.role,
         note: historyNote,
@@ -1474,6 +1543,44 @@ export class BookingsService {
             );
           }
           txBooking = await tx.booking.findUniqueOrThrow({ where: { id } });
+        } else if (isConfirming) {
+          const confirmGuard = await tx.booking.updateMany({
+            where: {
+              id,
+              status: {
+                notIn: ["CANCELLED", "EXPIRED", "COMPLETED", "CONFIRMED"],
+              },
+            },
+            data: {
+              status: "CONFIRMED",
+              confirmedAt: booking.confirmedAt ?? new Date(),
+              confirmedById: booking.confirmedById ?? user.id,
+              confirmationMethod:
+                confirmationMethod ?? booking.confirmationMethod ?? null,
+              startDate: nextStartDate,
+              endDate: nextEndDate,
+              timeSlot: nextTimeSlot,
+              ...(rescheduleReservedStaffId !== undefined
+                ? { capacityReservedStaffId: rescheduleReservedStaffId }
+                : {}),
+              statusHistory: nextHistory,
+            },
+          });
+          if (confirmGuard.count === 0) {
+            const latest = await tx.booking.findUniqueOrThrow({
+              where: { id },
+            });
+            if (latest.status === "CONFIRMED") {
+              txBooking = latest;
+            } else {
+              throw new AuthApiException(
+                "Cannot confirm a booking that is already cancelled, expired, or completed.",
+                409
+              );
+            }
+          } else {
+            txBooking = await tx.booking.findUniqueOrThrow({ where: { id } });
+          }
         } else {
           txBooking = await tx.booking.update({
             where: { id },
@@ -1621,13 +1728,21 @@ export class BookingsService {
             ? booking.providerId
             : booking.customerId;
           outboxEvents.push({
-            idempotencyKey: `booking:${booking.id}:status:${nextStatus}:${notifyUserId}:${eventTs}`,
+            idempotencyKey: isConfirming
+              ? `booking:${booking.id}:confirmed`
+              : `booking:${booking.id}:status:${nextStatus}:${notifyUserId}:${eventTs}`,
             eventType: isReschedule
               ? "BOOKING_RESCHEDULED"
-              : `BOOKING_${nextStatus}`,
+              : isConfirming
+                ? "BOOKING_CONFIRMED"
+                : `BOOKING_${nextStatus}`,
             recipientId: notifyUserId,
-            title: `Booking ${nextStatus.replaceAll("_", " ")}`,
-            body: `Booking ${booking.bookingNumber} (${booking.service.title}) is now ${nextStatus}.`,
+            title: isConfirming
+              ? `Appointment Confirmed — ${booking.bookingNumber}`
+              : `Booking ${nextStatus.replaceAll("_", " ")}`,
+            body: isConfirming
+              ? `Your ${booking.service.title} appointment on ${nextStartDate.toDateString()} at ${nextTimeSlot || "TBD"} has been confirmed by the provider.`
+              : `Booking ${booking.bookingNumber} (${booking.service.title}) is now ${nextStatus}.`,
             notificationType: "BOOKING",
             link: "/dashboard?tab=bookings",
           });
@@ -1663,6 +1778,6 @@ export class BookingsService {
         .catch(() => {});
     }
 
-    return { booking: sanitizeBookingForResponse(updated) };
+    return { booking: sanitizeBookingForResponse(updated, user.role) };
   }
 }
