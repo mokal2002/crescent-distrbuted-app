@@ -417,7 +417,7 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
             {/* Mobile card layout */}
             <div className="space-y-3 md:hidden">
               {displayedBookings.map((b) => (
-                <div key={b.id} className="rounded-xl border border-border/80 bg-card p-3.5 space-y-2.5">
+                <div key={b.id} className="min-w-0 rounded-xl border border-border/80 bg-card p-3.5 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-medium text-sm truncate">{b.service.title}</p>
@@ -444,7 +444,7 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                       <div>Staff: {b.staff.name} ({b.staffAssignmentStatus || "PENDING"})</div>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60 min-w-0">
                     {role === "CUSTOMER" && b.paymentStatus !== "PAID" && b.status !== "CANCELLED" && (
                       <Button size="sm" disabled={payingBookingId === b.id} onClick={() => handlePay(b)} className="gap-1">
                         <CreditCard className="h-3.5 w-3.5" />
@@ -478,7 +478,7 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                       const eligibleList = evaluated.filter((x) => x.eligible);
                       const ineligibleList = evaluated.filter((x) => !x.eligible);
                       return (
-                        <select aria-label="Assign staff" value={b.staff?.id || ""} onChange={(e) => e.target.value && assignStaff(b.id, e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs">
+                        <select aria-label="Assign staff" value={b.staff?.id || ""} onChange={(e) => e.target.value && assignStaff(b.id, e.target.value)} className="h-8 w-full max-w-full min-w-0 sm:w-auto sm:max-w-[220px] rounded-md border border-input bg-background px-2 text-xs">
                           <option value="">Assign Staff</option>
                           {eligibleList.map(({ st }) => {
                             const skillsText = st.approvedSkills?.length
