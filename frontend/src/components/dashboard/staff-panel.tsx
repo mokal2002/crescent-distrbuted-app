@@ -29,17 +29,45 @@ interface StaffBookingSummary {
   service: { title: string };
 }
 
+interface SkillItem {
+  id: string;
+  name: string;
+  slug: string;
+  category: string | null;
+}
+
+interface SkillRequestItem {
+  id: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  notes: string | null;
+  reviewNotes: string | null;
+  createdAt: string;
+  staffMember: {
+    id: string;
+    name: string;
+    email: string | null;
+    role: string | null;
+    staffType: "REGULAR" | "FREELANCER";
+  };
+  addSkills: SkillItem[];
+  removeSkills: SkillItem[];
+}
+
 interface StaffItem {
   id: string;
   name: string;
   email: string | null;
   phone: string | null;
   role: string | null;
+  bio?: string | null;
+  staffType?: "REGULAR" | "FREELANCER";
   isActive: boolean;
   userId: string | null;
   workingHours?: Record<string, { enabled?: boolean; start?: string; end?: string }> | null;
   leaveDates?: string[];
   serviceIds?: string[];
+  approvedSkills?: SkillItem[];
+  pendingSkillRequestsCount?: number;
   completedJobs: number;
   pendingJobs: number;
   recentBookings: StaffBookingSummary[];
@@ -61,12 +89,18 @@ export function StaffPanel() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [activeFilter, setActiveFilter] = useState<"all" | "true" | "false">("all");
+  const [staffTypeFilter, setStaffTypeFilter] = useState<"all" | "REGULAR" | "FREELANCER">("all");
+  const [allSkills, setAllSkills] = useState<SkillItem[]>([]);
+  const [skillRequests, setSkillRequests] = useState<SkillRequestItem[]>([]);
 
   // Add staff form state
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState("Technician");
+  const [staffType, setStaffType] = useState<"REGULAR" | "FREELANCER">("REGULAR");
+  const [bio, setBio] = useState("");
+  const [addSkillIds, setAddSkillIds] = useState<string[]>([]);
   const [password, setPassword] = useState("");
   const [adding, setAdding] = useState(false);
 
@@ -75,6 +109,9 @@ export function StaffPanel() {
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editRole, setEditRole] = useState("");
+  const [editStaffType, setEditStaffType] = useState<"REGULAR" | "FREELANCER">("REGULAR");
+  const [editBio, setEditBio] = useState("");
+  const [editSkillIds, setEditSkillIds] = useState<string[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Schedule & skills dialog state
@@ -93,10 +130,18 @@ export function StaffPanel() {
       const sp = new URLSearchParams();
       if (q.trim()) sp.set("q", q.trim());
       if (activeFilter !== "all") sp.set("active", activeFilter);
-      const res = await fetch(`/api/staff?${sp.toString()}`);
-      if (res.ok) {
-        const d = await res.json();
+      if (staffTypeFilter !== "all") sp.set("staffType", staffTypeFilter);
+      const [staffRes, reqRes] = await Promise.all([
+        fetch(`/api/staff?${sp.toString()}`),
+        fetch("/api/staff/skill-requests"),
+      ]);
+      if (staffRes.ok) {
+        const d = await staffRes.json();
         setStaff(d.staff || []);
+      }
+      if (reqRes.ok) {
+        const r = await reqRes.json();
+        setSkillRequests(r.requests || []);
       }
     } finally {
       setLoading(false);
@@ -109,9 +154,12 @@ export function StaffPanel() {
       fetch("/api/services?scope=mine&limit=50")
         .then((r) => (r.ok ? r.json() : { services: [] }))
         .then((d) => setProviderServices(d.services || []));
+      fetch("/api/skills")
+        .then((r) => (r.ok ? r.json() : { skills: [] }))
+        .then((d) => setAllSkills(d.skills || []));
     }, 0);
     return () => clearTimeout(t);
-  }, [activeFilter]);
+  }, [activeFilter, staffTypeFilter]);
 
   function openScheduleDialog(m: StaffItem) {
     setSchedTarget(m);
@@ -176,6 +224,9 @@ export function StaffPanel() {
           email: email || undefined,
           phone: phone || undefined,
           role,
+          staffType,
+          bio: bio || undefined,
+          skillIds: addSkillIds,
           password: password || undefined,
         }),
       });
@@ -189,6 +240,9 @@ export function StaffPanel() {
       setEmail("");
       setPhone("");
       setRole("Technician");
+      setStaffType("REGULAR");
+      setBio("");
+      setAddSkillIds([]);
       setPassword("");
       loadStaff();
     } finally {
@@ -224,6 +278,9 @@ export function StaffPanel() {
           name: editName,
           phone: editPhone || null,
           role: editRole || null,
+          staffType: editStaffType,
+          bio: editBio || null,
+          skillIds: editSkillIds,
         }),
       });
       const d = await res.json();
@@ -261,6 +318,14 @@ export function StaffPanel() {
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           <TabsTrigger value="manage">Manage Staff</TabsTrigger>
           <TabsTrigger value="add">Add Staff</TabsTrigger>
+          <TabsTrigger value="requests">
+            Skill Requests
+            {skillRequests.filter((r) => r.status === "PENDING").length > 0 && (
+              <Badge variant="destructive" className="ml-1.5 px-1.5 py-0 text-[10px]">
+                {skillRequests.filter((r) => r.status === "PENDING").length}
+              </Badge>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="assignments">Staff Assignments</TabsTrigger>
         </TabsList>
 
@@ -302,6 +367,17 @@ export function StaffPanel() {
                   <option value="true">Active Only</option>
                   <option value="false">Inactive Only</option>
                 </select>
+                <select
+                  value={staffTypeFilter}
+                  onChange={(e) =>
+                    setStaffTypeFilter(e.target.value as "all" | "REGULAR" | "FREELANCER")
+                  }
+                  className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="all">All Classifications</option>
+                  <option value="REGULAR">Regular Staff</option>
+                  <option value="FREELANCER">Freelancers</option>
+                </select>
               </div>
 
               {loading ? (
@@ -317,8 +393,17 @@ export function StaffPanel() {
                       <CardContent className="p-4 space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <p className="font-semibold text-sm">{m.name}</p>
+                              <Badge
+                                className={
+                                  m.staffType === "FREELANCER"
+                                    ? "bg-purple-600 text-white text-[10px]"
+                                    : "bg-blue-600 text-white text-[10px]"
+                                }
+                              >
+                                {m.staffType || "REGULAR"}
+                              </Badge>
                               <Badge variant={m.isActive ? "default" : "secondary"} className="text-[10px]">
                                 {m.isActive ? "Active" : "Inactive"}
                               </Badge>
@@ -366,6 +451,9 @@ export function StaffPanel() {
                               setEditName(m.name);
                               setEditPhone(m.phone || "");
                               setEditRole(m.role || "");
+                              setEditStaffType(m.staffType || "REGULAR");
+                              setEditBio(m.bio || "");
+                              setEditSkillIds((m.approvedSkills || []).map((s) => s.id));
                             }}
                           >
                             <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
@@ -412,15 +500,151 @@ export function StaffPanel() {
                     <Label htmlFor="st-phone">Phone</Label>
                     <Input id="st-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
                   </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="st-type">Staff Classification</Label>
+                    <select
+                      id="st-type"
+                      value={staffType}
+                      onChange={(e) => setStaffType(e.target.value as "REGULAR" | "FREELANCER")}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      <option value="REGULAR">Regular Staff (Employee)</option>
+                      <option value="FREELANCER">Freelancer (Independent Collaborator)</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="st-pass">Initial Login Password (min 8 chars, optional)</Label>
+                    <Input id="st-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Set a password to enable Staff Dashboard login" />
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="st-pass">Initial Login Password (min 8 chars, optional)</Label>
-                  <Input id="st-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Set a password to enable Staff Dashboard login" />
-                </div>
+                {allSkills.length > 0 && (
+                  <div className="space-y-1.5">
+                    <Label>Approved Skills</Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto rounded-lg border p-2.5">
+                      {allSkills.map((sk) => (
+                        <label key={sk.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={addSkillIds.includes(sk.id)}
+                            onChange={(e) =>
+                              setAddSkillIds((prev) =>
+                                e.target.checked ? [...prev, sk.id] : prev.filter((id) => id !== sk.id)
+                              )
+                            }
+                          />
+                          <span>{sk.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <Button type="submit" disabled={adding}>
                   {adding ? "Adding..." : "Add Staff Member"}
                 </Button>
               </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="requests">
+          <Card className="rounded-2xl border-border/80 shadow-xs">
+            <CardHeader>
+              <CardTitle className="text-lg">Staff Skill-Change Requests</CardTitle>
+              <CardDescription>
+                Review, approve, or reject skill additions and removals requested by your staff.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {skillRequests.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-8 text-center">
+                  No skill change requests yet.
+                </p>
+              ) : (
+                skillRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-xl border border-border/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm">{req.staffMember.name}</span>
+                        <Badge
+                          className={
+                            req.staffMember.staffType === "FREELANCER"
+                              ? "bg-purple-600 text-white text-[10px]"
+                              : "bg-blue-600 text-white text-[10px]"
+                          }
+                        >
+                          {req.staffMember.staffType}
+                        </Badge>
+                        <Badge
+                          variant={
+                            req.status === "APPROVED"
+                              ? "default"
+                              : req.status === "REJECTED"
+                                ? "destructive"
+                                : "secondary"
+                          }
+                          className="text-[10px]"
+                        >
+                          {req.status}
+                        </Badge>
+                      </div>
+                      {req.addSkills.length > 0 && (
+                        <p>
+                          <strong>Request Add:</strong> {req.addSkills.map((s) => s.name).join(", ")}
+                        </p>
+                      )}
+                      {req.removeSkills.length > 0 && (
+                        <p>
+                          <strong>Request Remove:</strong> {req.removeSkills.map((s) => s.name).join(", ")}
+                        </p>
+                      )}
+                      {req.notes && <p className="text-muted-foreground">Note: {req.notes}</p>}
+                    </div>
+                    {req.status === "PENDING" && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            const r = await fetch(`/api/staff/skill-requests/${req.id}`, {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ status: "APPROVED" }),
+                            });
+                            if (r.ok) {
+                              toast.success("Skill request approved");
+                              void loadStaff();
+                            } else {
+                              const err = await r.json().catch(() => ({}));
+                              toast.error(err.error || "Failed to approve request");
+                            }
+                          }}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={async () => {
+                            const r = await fetch(`/api/staff/skill-requests/${req.id}`, {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ status: "REJECTED" }),
+                            });
+                            if (r.ok) {
+                              toast.success("Skill request rejected");
+                              void loadStaff();
+                            }
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -639,6 +863,38 @@ export function StaffPanel() {
               <Label>Role / Specialty</Label>
               <Input value={editRole} onChange={(e) => setEditRole(e.target.value)} />
             </div>
+            <div className="space-y-1.5">
+              <Label>Staff Classification</Label>
+              <select
+                value={editStaffType}
+                onChange={(e) => setEditStaffType(e.target.value as "REGULAR" | "FREELANCER")}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="REGULAR">Regular Staff</option>
+                <option value="FREELANCER">Freelancer</option>
+              </select>
+            </div>
+            {allSkills.length > 0 && (
+              <div className="space-y-1.5">
+                <Label>Approved Skills</Label>
+                <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto rounded-lg border p-2.5">
+                  {allSkills.map((sk) => (
+                    <label key={sk.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editSkillIds.includes(sk.id)}
+                        onChange={(e) =>
+                          setEditSkillIds((prev) =>
+                            e.target.checked ? [...prev, sk.id] : prev.filter((id) => id !== sk.id)
+                          )
+                        }
+                      />
+                      <span>{sk.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
             <Button type="submit" disabled={savingEdit} className="w-full">
               {savingEdit ? "Saving..." : "Save Changes"}
             </Button>

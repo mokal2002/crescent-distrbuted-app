@@ -37,10 +37,15 @@ interface BookingItem {
   timeSlot: string | null;
   totalPrice: string | number;
   providerEarnings: string | number;
-  service: { id: string; title: string; slug: string };
+  service: {
+    id: string;
+    title: string;
+    slug: string;
+    requiredSkills?: { skill: { id: string; name: string } }[];
+  };
   customer: { id: string; name: string; email: string };
   provider: { id: string; name: string; businessName: string | null };
-  staff?: { id: string; name: string; role?: string | null } | null;
+  staff?: { id: string; name: string; role?: string | null; staffType?: "REGULAR" | "FREELANCER" } | null;
   staffAssignmentStatus?: string;
   staffRejectionReason?: string | null;
   serviceAddress?: string | null;
@@ -70,7 +75,40 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
-  const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
+  const [staffList, setStaffList] = useState<
+    {
+      id: string;
+      name: string;
+      isActive?: boolean;
+      staffType?: "REGULAR" | "FREELANCER";
+      serviceIds?: string[];
+      approvedSkills?: { id: string; name: string }[];
+    }[]
+  >([]);
+
+  function getStaffEligibilityForBooking(
+    st: (typeof staffList)[number],
+    b: BookingItem
+  ): { eligible: boolean; reason?: string } {
+    if (st.isActive === false) {
+      return { eligible: false, reason: "Inactive" };
+    }
+    const reqSkills = b.service.requiredSkills?.map((r) => r.skill) ?? [];
+    if (reqSkills.length > 0) {
+      const approvedIds = new Set((st.approvedSkills ?? []).map((s) => s.id));
+      const missing = reqSkills.filter((r) => !approvedIds.has(r.id));
+      if (missing.length > 0) {
+        return {
+          eligible: false,
+          reason: `Missing skill: ${missing.map((m) => m.name).join(", ")}`,
+        };
+      }
+    }
+    if ((st.serviceIds?.length ?? 0) > 0 && !st.serviceIds!.includes(b.service.id)) {
+      return { eligible: false, reason: "Not assigned to service" };
+    }
+    return { eligible: true };
+  }
   const [rescheduleTarget, setRescheduleTarget] = useState<BookingItem | null>(null);
   const [resDate, setResDate] = useState("");
   const [resSlot, setResSlot] = useState(RESCHEDULE_SLOTS[0]);
@@ -432,12 +470,38 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                     {role === "PROVIDER" && b.staffAssignmentStatus === "OFFERED" && (
                       <Button size="sm" variant="ghost" onClick={() => offerToStaff(b.id, "CANCEL_OFFER")}>Cancel Offer</Button>
                     )}
-                    {role === "PROVIDER" && staffList.length > 0 && !["COMPLETED", "CANCELLED"].includes(b.status) && (
-                      <select aria-label="Assign staff" value={b.staff?.id || ""} onChange={(e) => e.target.value && assignStaff(b.id, e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs">
-                        <option value="">Assign Staff</option>
-                        {staffList.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
-                      </select>
-                    )}
+                    {role === "PROVIDER" && staffList.length > 0 && !["COMPLETED", "CANCELLED"].includes(b.status) && (() => {
+                      const evaluated = staffList.map((st) => ({
+                        st,
+                        ...getStaffEligibilityForBooking(st, b),
+                      }));
+                      const eligibleList = evaluated.filter((x) => x.eligible);
+                      const ineligibleList = evaluated.filter((x) => !x.eligible);
+                      return (
+                        <select aria-label="Assign staff" value={b.staff?.id || ""} onChange={(e) => e.target.value && assignStaff(b.id, e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs">
+                          <option value="">Assign Staff</option>
+                          {eligibleList.map(({ st }) => {
+                            const skillsText = st.approvedSkills?.length
+                              ? ` — ${st.approvedSkills.slice(0, 2).map((s) => s.name).join(", ")}`
+                              : "";
+                            return (
+                              <option key={st.id} value={st.id}>
+                                {st.name} [{st.staffType || "REGULAR"}]{skillsText}
+                              </option>
+                            );
+                          })}
+                          {ineligibleList.length > 0 && (
+                            <optgroup label="Ineligible Staff">
+                              {ineligibleList.map(({ st, reason }) => (
+                                <option key={st.id} value={st.id} disabled>
+                                  {st.name} [{st.staffType || "REGULAR"}] ({reason})
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                      );
+                    })()}
                     {role === "CUSTOMER" && ["PAID", "COMPLETED"].includes(b.status) && !b.review && (
                       <Button size="sm" variant="outline" onClick={() => setReviewTarget(b)} className="gap-1">
                         <Star className="h-3.5 w-3.5" /> Review
@@ -598,21 +662,38 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
                               Cancel Offer
                             </Button>
                           )}
-                          {role === "PROVIDER" && staffList.length > 0 && !["COMPLETED", "CANCELLED"].includes(b.status) && (
-                            <select
-                              aria-label="Assign staff"
-                              value={b.staff?.id || ""}
-                              onChange={(e) => e.target.value && assignStaff(b.id, e.target.value)}
-                              className="h-8 max-w-[125px] rounded-md border border-input bg-background px-2 text-xs"
-                            >
-                              <option value="">Assign Staff</option>
-                              {staffList.map((st) => (
-                                <option key={st.id} value={st.id}>
-                                  {st.name}
-                                </option>
-                              ))}
-                            </select>
-                          )}
+                          {role === "PROVIDER" && staffList.length > 0 && !["COMPLETED", "CANCELLED"].includes(b.status) && (() => {
+                            const evaluated = staffList.map((st) => ({
+                              st,
+                              ...getStaffEligibilityForBooking(st, b),
+                            }));
+                            const eligibleList = evaluated.filter((x) => x.eligible);
+                            const ineligibleList = evaluated.filter((x) => !x.eligible);
+                            return (
+                              <select
+                                aria-label="Assign staff"
+                                value={b.staff?.id || ""}
+                                onChange={(e) => e.target.value && assignStaff(b.id, e.target.value)}
+                                className="h-8 max-w-[165px] rounded-md border border-input bg-background px-2 text-xs"
+                              >
+                                <option value="">Assign Staff</option>
+                                {eligibleList.map(({ st }) => (
+                                  <option key={st.id} value={st.id}>
+                                    {st.name} [{st.staffType || "REGULAR"}]
+                                  </option>
+                                ))}
+                                {ineligibleList.length > 0 && (
+                                  <optgroup label="Ineligible">
+                                    {ineligibleList.map(({ st, reason }) => (
+                                      <option key={st.id} value={st.id} disabled>
+                                        {st.name} ({reason})
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                )}
+                              </select>
+                            );
+                          })()}
                           {role === "CUSTOMER" &&
                             ["PAID", "COMPLETED"].includes(b.status) &&
                             !b.review && (

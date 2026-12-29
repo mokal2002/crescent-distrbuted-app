@@ -3,6 +3,7 @@ import { Prisma, prisma as defaultPrisma, type PrismaClient } from "@crescent/db
 import {
   ServiceCreateSchema,
   ServiceUpdateSchema,
+  checkStaffServiceEligibility,
   getEffectiveServicePinCodes,
   slugify,
 } from "@crescent/shared";
@@ -131,6 +132,11 @@ export class ServicesService {
         take: limit,
         include: {
           category: { select: { id: true, name: true, slug: true } },
+          requiredSkills: {
+            include: {
+              skill: { select: { id: true, name: true, slug: true, category: true } },
+            },
+          },
           provider: {
             select: {
               id: true,
@@ -217,6 +223,22 @@ export class ServicesService {
         }
       }
 
+      const validRequiredSkillIds =
+        data.requiredSkillIds !== undefined
+          ? Array.from(new Set(data.requiredSkillIds))
+          : [];
+      if (validRequiredSkillIds.length > 0) {
+        const foundSkills = await tx.skill.count({
+          where: { id: { in: validRequiredSkillIds }, isActive: true },
+        });
+        if (foundSkills !== validRequiredSkillIds.length) {
+          throw new AuthApiException(
+            "One or more required skills are invalid.",
+            400
+          );
+        }
+      }
+
       const baseSlug = slugify(data.title) || "service";
       const existingSlug = await tx.service.findUnique({
         where: { slug: baseSlug },
@@ -225,7 +247,7 @@ export class ServicesService {
         ? `${baseSlug}-${Date.now().toString(36)}`
         : baseSlug;
 
-      return tx.service.create({
+      const created = await tx.service.create({
         data: {
           title: data.title,
           slug,
@@ -250,8 +272,27 @@ export class ServicesService {
           inheritProviderPinCodes: effectiveInherit,
           status: targetStatus,
         },
+      });
+
+      if (validRequiredSkillIds.length > 0) {
+        await tx.serviceSkill.createMany({
+          data: validRequiredSkillIds.map((skillId) => ({
+            serviceId: created.id,
+            skillId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+
+      return tx.service.findUniqueOrThrow({
+        where: { id: created.id },
         include: {
           category: true,
+          requiredSkills: {
+            include: {
+              skill: { select: { id: true, name: true, slug: true, category: true } },
+            },
+          },
         },
       });
     });
@@ -402,10 +443,36 @@ export class ServicesService {
         }
       }
 
+      const { requiredSkillIds, ...updateScalarData } = parsed.data;
+      if (requiredSkillIds !== undefined) {
+        const uniqueSkills = Array.from(new Set(requiredSkillIds));
+        if (uniqueSkills.length > 0) {
+          const foundSkills = await tx.skill.count({
+            where: { id: { in: uniqueSkills }, isActive: true },
+          });
+          if (foundSkills !== uniqueSkills.length) {
+            throw new AuthApiException(
+              "One or more required skills are invalid.",
+              400
+            );
+          }
+        }
+        await tx.serviceSkill.deleteMany({ where: { serviceId: id } });
+        if (uniqueSkills.length > 0) {
+          await tx.serviceSkill.createMany({
+            data: uniqueSkills.map((skillId) => ({
+              serviceId: id,
+              skillId,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
       return tx.service.update({
         where: { id },
         data: {
-          ...parsed.data,
+          ...updateScalarData,
           ...adminFields,
           deliveryType: nextDeliveryType,
           ...(nextDeliveryType === "REMOTE"
@@ -418,6 +485,13 @@ export class ServicesService {
                   ? { inheritProviderPinCodes: nextInheritProviderPinCodes }
                   : {}),
               }),
+        },
+        include: {
+          requiredSkills: {
+            include: {
+              skill: { select: { id: true, name: true, slug: true, category: true } },
+            },
+          },
         },
       });
     });
@@ -479,6 +553,7 @@ export class ServicesService {
         openingHours: true,
         providerId: true,
         status: true,
+        requiredSkills: { select: { skillId: true } },
         provider: {
           select: {
             id: true,
@@ -494,9 +569,13 @@ export class ServicesService {
                 id: true,
                 name: true,
                 role: true,
+                staffType: true,
+                isActive: true,
                 workingHours: true,
                 leaveDates: true,
                 serviceIds: true,
+                user: { select: { isActive: true } },
+                approvedSkills: { select: { skillId: true } },
               },
             },
           },
@@ -534,8 +613,19 @@ export class ServicesService {
       },
     });
 
+    const requiredSkillIds = service.requiredSkills.map((r) => r.skillId);
     const qualifiedStaff = service.provider.staffMembers.filter(
-      (s) => s.serviceIds.length === 0 || s.serviceIds.includes(service.id)
+      (s) =>
+        checkStaffServiceEligibility({
+          staffProviderId: service.providerId,
+          serviceProviderId: service.providerId,
+          staffIsActive: s.isActive,
+          staffUserIsActive: s.user?.isActive ?? true,
+          staffServiceIds: s.serviceIds,
+          staffApprovedSkillIds: s.approvedSkills.map((sk) => sk.skillId),
+          serviceId: service.id,
+          serviceRequiredSkillIds: requiredSkillIds,
+        }).eligible
     );
     const selectedStaff = staffId
       ? service.provider.staffMembers.find((s) => s.id === staffId) || null

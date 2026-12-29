@@ -37,7 +37,15 @@ interface ServiceItem {
   gallery?: string[];
   servicePinCodes?: string[];
   inheritProviderPinCodes?: boolean;
+  requiredSkills?: { skill: { id: string; name: string; slug: string } }[];
   category: { id: string; name: string };
+}
+
+interface SkillOption {
+  id: string;
+  name: string;
+  slug: string;
+  category: string | null;
 }
 
 interface CategoryOption {
@@ -68,6 +76,8 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
   const [galleryUrl, setGalleryUrl] = useState("");
   const [pinCodesText, setPinCodesText] = useState("");
   const [inheritProviderPinCodes, setInheritProviderPinCodes] = useState(true);
+  const [allSkills, setAllSkills] = useState<SkillOption[]>([]);
+  const [requiredSkillIds, setRequiredSkillIds] = useState<string[]>([]);
   const [serviceStatus, setServiceStatus] = useState<"DRAFT" | "PUBLISHED">("PUBLISHED");
   const [entitlements, setEntitlements] = useState<{
     isVerifiedProvider: boolean;
@@ -97,10 +107,11 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
   async function loadData() {
     setLoading(true);
     try {
-      const [sRes, cRes, eRes] = await Promise.all([
+      const [sRes, cRes, eRes, skRes] = await Promise.all([
         fetch("/api/services?scope=mine&limit=50"),
         fetch("/api/categories"),
         role === "PROVIDER" ? fetch("/api/provider/entitlements") : Promise.resolve(null),
+        fetch("/api/skills"),
       ]);
       const sData = await sRes.json();
       const cData = await cRes.json();
@@ -111,6 +122,10 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
       if (eRes && eRes.ok) {
         const eData = await eRes.json();
         setEntitlements(eData.entitlements || null);
+      }
+      if (skRes.ok) {
+        const skData = await skRes.json();
+        setAllSkills(skData.skills || []);
       }
     } finally {
       setLoading(false);
@@ -139,6 +154,7 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
     setGalleryUrl("");
     setPinCodesText("");
     setInheritProviderPinCodes(true);
+    setRequiredSkillIds([]);
     setServiceStatus(entitlements?.isVerifiedProvider === false ? "DRAFT" : "PUBLISHED");
     if (categories[0]) setCategoryId(categories[0].id);
     setOpen(true);
@@ -160,6 +176,7 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
     setGalleryUrl(s.gallery?.[0] || "");
     setPinCodesText((s.servicePinCodes || []).join(", "));
     setInheritProviderPinCodes(s.inheritProviderPinCodes !== false);
+    setRequiredSkillIds((s.requiredSkills || []).map((rs) => rs.skill.id));
     setOpen(true);
   }
 
@@ -213,6 +230,7 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
                 .filter(Boolean),
         inheritProviderPinCodes:
           deliveryType === "REMOTE" ? false : inheritProviderPinCodes,
+        requiredSkillIds,
         ...(!editingId ? { status: serviceStatus } : {}),
       };
 
@@ -564,6 +582,34 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
                       value={pinCodesText}
                       onChange={(e) => setPinCodesText(e.target.value)}
                     />
+                  </div>
+                </div>
+              )}
+              {allSkills.length > 0 && (
+                <div className="space-y-2 rounded-lg border p-3">
+                  <div>
+                    <p className="text-sm font-medium">Required Staff Skills (optional)</p>
+                    <p className="text-xs text-muted-foreground">
+                      Only staff with all selected approved skills will be eligible for assignment
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pt-1">
+                    {allSkills.map((sk) => (
+                      <label key={sk.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={requiredSkillIds.includes(sk.id)}
+                          onChange={(e) =>
+                            setRequiredSkillIds((prev) =>
+                              e.target.checked
+                                ? [...prev, sk.id]
+                                : prev.filter((id) => id !== sk.id)
+                            )
+                          }
+                        />
+                        <span>{sk.name}</span>
+                      </label>
+                    ))}
                   </div>
                 </div>
               )}

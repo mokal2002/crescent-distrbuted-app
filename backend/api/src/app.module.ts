@@ -27,6 +27,7 @@ import { PublicModule } from "./public/public.module";
 import { RefundsModule } from "./refunds/refunds.module";
 import { ReviewsModule } from "./reviews/reviews.module";
 import { ServicesModule } from "./services/services.module";
+import { SkillsModule } from "./skills/skills.module";
 import { StaffModule } from "./staff/staff.module";
 import { UploadsModule } from "./uploads/uploads.module";
 import { RequestIdMiddleware } from "./common/request-id.middleware";
@@ -44,6 +45,7 @@ import { RequestIdMiddleware } from "./common/request-id.middleware";
     ProviderModule,
     PublicModule,
     StaffModule,
+    SkillsModule,
     BookingsModule,
     NotificationsModule,
     MessagingModule,

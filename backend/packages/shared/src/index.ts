@@ -188,6 +188,7 @@ export const ServiceCreateSchema = z.object({
     )
     .default([]),
   inheritProviderPinCodes: z.boolean().default(true),
+  requiredSkillIds: z.array(z.string().min(1)).max(50).optional(),
   status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
 });
 
@@ -221,7 +222,72 @@ export const ServiceUpdateSchema = z.object({
     )
     .optional(),
   inheritProviderPinCodes: z.boolean().optional(),
+  requiredSkillIds: z.array(z.string().min(1)).max(50).optional(),
 });
+
+export const StaffTypeSchema = z.enum(["REGULAR", "FREELANCER"]);
+export type StaffType = z.infer<typeof StaffTypeSchema>;
+
+export const StaffSkillRequestCreateSchema = z.object({
+  addSkillIds: z.array(z.string().min(1)).max(50).default([]),
+  removeSkillIds: z.array(z.string().min(1)).max(50).default([]),
+  notes: z.string().max(500).optional(),
+});
+
+export const SkillRequestReviewSchema = z.object({
+  status: z.enum(["APPROVED", "REJECTED"]),
+  reviewNotes: z.string().max(500).optional(),
+});
+
+export function checkStaffServiceEligibility(params: {
+  staffProviderId: string;
+  serviceProviderId: string;
+  staffIsActive: boolean;
+  staffUserIsActive?: boolean | null;
+  staffServiceIds?: string[] | null;
+  staffApprovedSkillIds?: string[] | null;
+  serviceId: string;
+  serviceRequiredSkillIds?: string[] | null;
+}): { eligible: boolean; reason?: string; missingSkillIds: string[] } {
+  if (params.staffProviderId !== params.serviceProviderId) {
+    return {
+      eligible: false,
+      reason: "Staff member does not belong to this provider.",
+      missingSkillIds: [],
+    };
+  }
+  if (!params.staffIsActive || params.staffUserIsActive === false) {
+    return {
+      eligible: false,
+      reason: "Staff member account is inactive.",
+      missingSkillIds: [],
+    };
+  }
+
+  const required = Array.from(new Set(params.serviceRequiredSkillIds ?? []));
+  if (required.length > 0) {
+    const approvedSet = new Set(params.staffApprovedSkillIds ?? []);
+    const missingSkillIds = required.filter((id) => !approvedSet.has(id));
+    if (missingSkillIds.length > 0) {
+      return {
+        eligible: false,
+        reason: "Staff member lacks one or more required approved skills for this service.",
+        missingSkillIds,
+      };
+    }
+  }
+
+  const assignedServices = params.staffServiceIds ?? [];
+  if (assignedServices.length > 0 && !assignedServices.includes(params.serviceId)) {
+    return {
+      eligible: false,
+      reason: "Staff member is not assigned to perform this service.",
+      missingSkillIds: [],
+    };
+  }
+
+  return { eligible: true, missingSkillIds: [] };
+}
 
 export const OfferCreateSchema = z.object({
   title: z.string().min(5).max(160),

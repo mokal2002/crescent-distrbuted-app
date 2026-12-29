@@ -1,8 +1,14 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@crescent/db";
+import {
+  SkillRequestReviewSchema,
+  StaffSkillRequestCreateSchema,
+  StaffTypeSchema,
+} from "@crescent/shared";
 import { z } from "zod";
 import { AuthService, PRISMA_CLIENT } from "../auth/auth.service";
 import { AuthApiException, type SessionUser } from "../auth/auth.types";
+import { enqueueOutboxEvents } from "../common/outbox";
 import {
   getExistingBookingWindow,
   validateSchedulingRules,
@@ -13,6 +19,9 @@ const createStaffSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   phone: z.string().max(30).optional(),
   role: z.string().max(80).optional(),
+  bio: z.string().max(1000).optional(),
+  staffType: StaffTypeSchema.default("REGULAR"),
+  skillIds: z.array(z.string().min(1)).max(50).optional(),
   password: z.string().min(8).optional().or(z.literal("")),
   isActive: z.boolean().default(true),
 });
@@ -22,6 +31,9 @@ const updateStaffSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   phone: z.string().max(30).nullable().optional(),
   role: z.string().max(80).nullable().optional(),
+  bio: z.string().max(1000).nullable().optional(),
+  staffType: StaffTypeSchema.optional(),
+  skillIds: z.array(z.string().min(1)).max(50).optional(),
   isActive: z.boolean().optional(),
   workingHours: z.record(z.string(), z.any()).nullable().optional(),
   leaveDates: z
@@ -39,11 +51,33 @@ export class StaffService {
     private readonly authService: AuthService
   ) {}
 
-  async listStaff(providerId: string, q?: string, active?: string) {
+  private async validateSkillIds(skillIds: string[]): Promise<string[]> {
+    const unique = Array.from(new Set(skillIds.map((s) => s.trim()).filter(Boolean)));
+    if (unique.length === 0) return [];
+    const found = await this.prisma.skill.count({
+      where: { id: { in: unique }, isActive: true },
+    });
+    if (found !== unique.length) {
+      throw new AuthApiException("One or more selected skills are invalid.", 400);
+    }
+    return unique;
+  }
+
+  async listStaff(
+    providerId: string,
+    q?: string,
+    active?: string,
+    staffType?: string
+  ) {
     const trimmedQ = q?.trim() || "";
     const where: Prisma.StaffMemberWhereInput = { providerId };
     if (active === "true") where.isActive = true;
     else if (active === "false") where.isActive = false;
+
+    const normalizedType = staffType?.trim().toUpperCase();
+    if (normalizedType === "REGULAR" || normalizedType === "FREELANCER") {
+      where.staffType = normalizedType;
+    }
 
     if (trimmedQ) {
       where.OR = [
@@ -58,6 +92,15 @@ export class StaffService {
       where,
       orderBy: { createdAt: "desc" },
       include: {
+        approvedSkills: {
+          include: {
+            skill: { select: { id: true, name: true, slug: true, category: true } },
+          },
+        },
+        skillRequests: {
+          where: { status: "PENDING" },
+          select: { id: true },
+        },
         bookings: {
           orderBy: { startDate: "desc" },
           take: 10,
@@ -88,12 +131,16 @@ export class StaffService {
         email: m.email,
         phone: m.phone,
         role: m.role,
+        bio: m.bio,
+        staffType: m.staffType,
         avatarUrl: m.avatarUrl,
         userId: m.userId,
         isActive: m.isActive,
         workingHours: m.workingHours,
         leaveDates: m.leaveDates,
         serviceIds: m.serviceIds,
+        approvedSkills: m.approvedSkills.map((s) => s.skill),
+        pendingSkillRequestsCount: m.skillRequests.length,
         providerId: m.providerId,
         createdAt: m.createdAt,
         completedJobs,
@@ -143,6 +190,10 @@ export class StaffService {
       passwordHash = await this.authService.hashPassword(parsed.data.password);
     }
 
+    const validSkillIds = parsed.data.skillIds
+      ? await this.validateSkillIds(parsed.data.skillIds)
+      : [];
+
     const member = await this.prisma.$transaction(async (tx) => {
       let linkedUserId: string | null = null;
       if (normalizedEmail && passwordHash) {
@@ -161,7 +212,7 @@ export class StaffService {
         linkedUserId = staffUser.id;
       }
 
-      return tx.staffMember.create({
+      const created = await tx.staffMember.create({
         data: {
           providerId,
           userId: linkedUserId,
@@ -169,12 +220,41 @@ export class StaffService {
           email: normalizedEmail,
           phone: parsed.data.phone || null,
           role: parsed.data.role || "Technician",
+          bio: parsed.data.bio?.trim() || null,
+          staffType: parsed.data.staffType,
           isActive: parsed.data.isActive,
+        },
+      });
+
+      if (validSkillIds.length > 0) {
+        await tx.staffSkill.createMany({
+          data: validSkillIds.map((skillId) => ({
+            staffMemberId: created.id,
+            skillId,
+            approvedById: providerId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+
+      return tx.staffMember.findUniqueOrThrow({
+        where: { id: created.id },
+        include: {
+          approvedSkills: {
+            include: {
+              skill: { select: { id: true, name: true, slug: true, category: true } },
+            },
+          },
         },
       });
     });
 
-    return { member };
+    return {
+      member: {
+        ...member,
+        approvedSkills: member.approvedSkills.map((s) => s.skill),
+      },
+    };
   }
 
   async updateStaff(user: SessionUser, body: unknown) {
@@ -204,10 +284,14 @@ export class StaffService {
       id,
       confirmConflicts,
       serviceIds,
+      skillIds,
       workingHours,
       leaveDates,
       ...basicUpdates
     } = parsed.data;
+
+    const validSkillIds =
+      skillIds !== undefined ? await this.validateSkillIds(skillIds) : undefined;
 
     if (serviceIds !== undefined && serviceIds.length > 0) {
       const ownedCount = await this.prisma.service.count({
@@ -329,6 +413,19 @@ export class StaffService {
           ...(serviceIds !== undefined ? { serviceIds } : {}),
         },
       });
+      if (validSkillIds !== undefined) {
+        await tx.staffSkill.deleteMany({ where: { staffMemberId: id } });
+        if (validSkillIds.length > 0) {
+          await tx.staffSkill.createMany({
+            data: validSkillIds.map((skillId) => ({
+              staffMemberId: id,
+              skillId,
+              approvedById: user.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
       if (m.userId) {
         await tx.user.update({
           where: { id: m.userId },
@@ -412,5 +509,310 @@ export class StaffService {
     }
 
     return { ok: true, ...result };
+  }
+
+  async listSkillRequests(providerId: string, status?: string) {
+    const normalizedStatus = status?.trim().toUpperCase();
+    const where: Prisma.StaffSkillRequestWhereInput = { providerId };
+    if (
+      normalizedStatus === "PENDING" ||
+      normalizedStatus === "APPROVED" ||
+      normalizedStatus === "REJECTED"
+    ) {
+      where.status = normalizedStatus;
+    }
+
+    const requests = await this.prisma.staffSkillRequest.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        staffMember: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            staffType: true,
+          },
+        },
+      },
+    });
+
+    const allSkillIds = Array.from(
+      new Set(
+        requests.flatMap((r) => [
+          ...r.requestedAddSkillIds,
+          ...r.requestedRemoveSkillIds,
+        ])
+      )
+    );
+    const skills = allSkillIds.length
+      ? await this.prisma.skill.findMany({
+          where: { id: { in: allSkillIds } },
+          select: { id: true, name: true, slug: true, category: true },
+        })
+      : [];
+    const skillMap = new Map(skills.map((s) => [s.id, s]));
+
+    return {
+      requests: requests.map((r) => ({
+        ...r,
+        addSkills: r.requestedAddSkillIds
+          .map((sid) => skillMap.get(sid))
+          .filter(Boolean),
+        removeSkills: r.requestedRemoveSkillIds
+          .map((sid) => skillMap.get(sid))
+          .filter(Boolean),
+      })),
+    };
+  }
+
+  async reviewSkillRequest(user: SessionUser, requestId: string, body: unknown) {
+    const parsed = SkillRequestReviewSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new AuthApiException(
+        parsed.error.issues[0]?.message || "Invalid skill review payload",
+        400
+      );
+    }
+
+    const existing = await this.prisma.staffSkillRequest.findUnique({
+      where: { id: requestId },
+      include: {
+        staffMember: {
+          select: { id: true, name: true, userId: true, providerId: true },
+        },
+      },
+    });
+    if (!existing) {
+      throw new AuthApiException("Skill request not found", 404);
+    }
+    if (
+      existing.providerId !== user.id &&
+      user.role !== "ADMIN" &&
+      user.role !== "SUPER_ADMIN"
+    ) {
+      throw new AuthApiException("Forbidden", 403);
+    }
+    if (existing.status !== "PENDING") {
+      throw new AuthApiException(
+        `Skill request has already been ${existing.status.toLowerCase()}.`,
+        409
+      );
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (parsed.data.status === "APPROVED") {
+        if (existing.requestedRemoveSkillIds.length > 0) {
+          await tx.staffSkill.deleteMany({
+            where: {
+              staffMemberId: existing.staffMemberId,
+              skillId: { in: existing.requestedRemoveSkillIds },
+            },
+          });
+        }
+        if (existing.requestedAddSkillIds.length > 0) {
+          await tx.staffSkill.createMany({
+            data: existing.requestedAddSkillIds.map((skillId) => ({
+              staffMemberId: existing.staffMemberId,
+              skillId,
+              approvedById: user.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      const reviewed = await tx.staffSkillRequest.update({
+        where: { id: requestId },
+        data: {
+          status: parsed.data.status,
+          reviewedById: user.id,
+          reviewNotes: parsed.data.reviewNotes?.trim() || null,
+          reviewedAt: new Date(),
+        },
+      });
+
+      if (existing.staffMember.userId) {
+        await enqueueOutboxEvents(tx, [
+          {
+            idempotencyKey: `skill-req:reviewed:${requestId}:${parsed.data.status}`,
+            eventType: "SKILL_REQUEST_REVIEWED",
+            recipientId: existing.staffMember.userId,
+            title:
+              parsed.data.status === "APPROVED"
+                ? "Skill Request Approved"
+                : "Skill Request Rejected",
+            body:
+              parsed.data.status === "APPROVED"
+                ? "Your requested skill changes were approved by your provider."
+                : `Your requested skill changes were declined${parsed.data.reviewNotes ? `: ${parsed.data.reviewNotes}` : "."}`,
+            notificationType: "SYSTEM",
+            link: "/dashboard?tab=profile",
+            metadata: { requestId, status: parsed.data.status },
+          },
+        ]);
+      }
+
+      return reviewed;
+    });
+
+    return { request: updated };
+  }
+
+  async getMyStaffProfile(userId: string) {
+    const member = await this.prisma.staffMember.findUnique({
+      where: { userId },
+      include: {
+        provider: {
+          select: { id: true, name: true, businessName: true, city: true },
+        },
+        approvedSkills: {
+          include: {
+            skill: { select: { id: true, name: true, slug: true, category: true } },
+          },
+        },
+        skillRequests: {
+          orderBy: { createdAt: "desc" },
+          take: 25,
+        },
+      },
+    });
+    if (!member) {
+      throw new AuthApiException("Staff profile not found", 404);
+    }
+
+    const allReqSkillIds = Array.from(
+      new Set(
+        member.skillRequests.flatMap((r) => [
+          ...r.requestedAddSkillIds,
+          ...r.requestedRemoveSkillIds,
+        ])
+      )
+    );
+    const skills = allReqSkillIds.length
+      ? await this.prisma.skill.findMany({
+          where: { id: { in: allReqSkillIds } },
+          select: { id: true, name: true, slug: true, category: true },
+        })
+      : [];
+    const skillMap = new Map(skills.map((s) => [s.id, s]));
+
+    return {
+      member: {
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        phone: member.phone,
+        role: member.role,
+        bio: member.bio,
+        staffType: member.staffType,
+        isActive: member.isActive,
+        provider: member.provider,
+        approvedSkills: member.approvedSkills.map((s) => s.skill),
+      },
+      skillRequests: member.skillRequests.map((r) => ({
+        ...r,
+        addSkills: r.requestedAddSkillIds
+          .map((sid) => skillMap.get(sid))
+          .filter(Boolean),
+        removeSkills: r.requestedRemoveSkillIds
+          .map((sid) => skillMap.get(sid))
+          .filter(Boolean),
+      })),
+    };
+  }
+
+  async submitSkillRequest(userId: string, body: unknown) {
+    const parsed = StaffSkillRequestCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new AuthApiException(
+        parsed.error.issues[0]?.message || "Invalid skill request payload",
+        400
+      );
+    }
+
+    const member = await this.prisma.staffMember.findUnique({
+      where: { userId },
+      include: {
+        approvedSkills: { select: { skillId: true } },
+      },
+    });
+    if (!member) {
+      throw new AuthApiException("Staff profile not found", 404);
+    }
+    if (!member.isActive) {
+      throw new AuthApiException(
+        "Inactive staff members cannot submit skill change requests.",
+        403
+      );
+    }
+
+    const rawAdd = await this.validateSkillIds(parsed.data.addSkillIds);
+    const rawRemove = await this.validateSkillIds(parsed.data.removeSkillIds);
+
+    const approvedSet = new Set(member.approvedSkills.map((s) => s.skillId));
+    const addSkillIds = rawAdd.filter((id) => !approvedSet.has(id)).sort();
+    const removeSkillIds = rawRemove.filter((id) => approvedSet.has(id)).sort();
+
+    if (addSkillIds.length === 0 && removeSkillIds.length === 0) {
+      throw new AuthApiException(
+        "No effective skill additions or removals were requested.",
+        400
+      );
+    }
+
+    const pendingRequests = await this.prisma.staffSkillRequest.findMany({
+      where: { staffMemberId: member.id, status: "PENDING" },
+      select: {
+        id: true,
+        requestedAddSkillIds: true,
+        requestedRemoveSkillIds: true,
+      },
+    });
+
+    const addKey = addSkillIds.join(",");
+    const remKey = removeSkillIds.join(",");
+    const duplicate = pendingRequests.find(
+      (r) =>
+        [...r.requestedAddSkillIds].sort().join(",") === addKey &&
+        [...r.requestedRemoveSkillIds].sort().join(",") === remKey
+    );
+    if (duplicate) {
+      throw new AuthApiException(
+        "An identical skill change request is already pending provider approval.",
+        409
+      );
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const req = await tx.staffSkillRequest.create({
+        data: {
+          staffMemberId: member.id,
+          providerId: member.providerId,
+          requestedAddSkillIds: addSkillIds,
+          requestedRemoveSkillIds: removeSkillIds,
+          notes: parsed.data.notes?.trim() || null,
+          status: "PENDING",
+        },
+      });
+
+      await enqueueOutboxEvents(tx, [
+        {
+          idempotencyKey: `skill-req:created:${req.id}:${member.providerId}`,
+          eventType: "SKILL_CHANGE_REQUESTED",
+          recipientId: member.providerId,
+          title: "Staff Skill Change Request",
+          body: `${member.name} (${member.staffType}) requested skill updates for your approval.`,
+          notificationType: "SYSTEM",
+          link: "/dashboard?tab=staff",
+          metadata: { requestId: req.id, staffMemberId: member.id },
+        },
+      ]);
+
+      return req;
+    });
+
+    return { request: created };
   }
 }

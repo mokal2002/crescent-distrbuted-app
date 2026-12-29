@@ -4,6 +4,7 @@ import {
   bookingCreateSchema,
   bookingStatusSchema,
   buildAddressSnapshot,
+  checkStaffServiceEligibility,
   formatCustomerAddress,
   isServiceAvailableInPinCode,
 } from "@crescent/shared";
@@ -122,6 +123,11 @@ export class BookingsService {
             price: true,
             gallery: true,
             city: true,
+            requiredSkills: {
+              include: {
+                skill: { select: { id: true, name: true } },
+              },
+            },
           },
         },
         customer: {
@@ -256,6 +262,7 @@ export class BookingsService {
     const service = await this.prisma.service.findUnique({
       where: { id: serviceId },
       include: {
+        requiredSkills: { select: { skillId: true } },
         provider: {
           select: {
             id: true,
@@ -351,15 +358,29 @@ export class BookingsService {
           workingHours: true,
           leaveDates: true,
           serviceIds: true,
+          user: { select: { isActive: true } },
+          approvedSkills: { select: { skillId: true } },
         },
       });
-      if (
-        !staffMember ||
-        staffMember.providerId !== service.providerId ||
-        !staffMember.isActive
-      ) {
+      if (!staffMember) {
         throw new AuthApiException(
           "Selected staff member is not active or does not belong to this provider.",
+          400
+        );
+      }
+      const elig = checkStaffServiceEligibility({
+        staffProviderId: staffMember.providerId,
+        serviceProviderId: service.providerId,
+        staffIsActive: staffMember.isActive,
+        staffUserIsActive: staffMember.user?.isActive ?? true,
+        staffServiceIds: staffMember.serviceIds,
+        staffApprovedSkillIds: staffMember.approvedSkills.map((s) => s.skillId),
+        serviceId: service.id,
+        serviceRequiredSkillIds: service.requiredSkills.map((r) => r.skillId),
+      });
+      if (!elig.eligible) {
+        throw new AuthApiException(
+          elig.reason || "Selected staff member is not eligible for this service.",
           400
         );
       }
@@ -796,6 +817,7 @@ export class BookingsService {
             openingHours: true,
             servicePinCodes: true,
             inheritProviderPinCodes: true,
+            requiredSkills: { select: { skillId: true } },
           },
         },
         provider: {
@@ -836,6 +858,7 @@ export class BookingsService {
               workingHours: true,
               leaveDates: true,
               serviceIds: true,
+              approvedSkills: { select: { skillId: true } },
             },
           })
         : null;
@@ -983,11 +1006,15 @@ export class BookingsService {
 
     let validatedStaff: {
       id: string;
+      providerId: string;
+      isActive: boolean;
       userId: string | null;
       name: string;
       workingHours: unknown;
       leaveDates: string[];
       serviceIds: string[];
+      approvedSkills: { skillId: string }[];
+      user?: { isActive: boolean } | null;
     } | null = null;
     if (isStaffAssign) {
       if (!isProvider && !isAdmin) {
@@ -1008,6 +1035,8 @@ export class BookingsService {
             workingHours: true,
             leaveDates: true,
             serviceIds: true,
+            user: { select: { isActive: true } },
+            approvedSkills: { select: { skillId: true } },
           },
         });
         if (!s || s.providerId !== booking.providerId) {
@@ -1082,12 +1111,18 @@ export class BookingsService {
           409
         );
       }
-      if (
-        (myStaff.serviceIds ?? []).length > 0 &&
-        !myStaff.serviceIds.includes(booking.service.id)
-      ) {
+      const elig = checkStaffServiceEligibility({
+        staffProviderId: myStaff.providerId,
+        serviceProviderId: booking.providerId,
+        staffIsActive: true,
+        staffServiceIds: myStaff.serviceIds,
+        staffApprovedSkillIds: myStaff.approvedSkills.map((sk) => sk.skillId),
+        serviceId: booking.service.id,
+        serviceRequiredSkillIds: booking.service.requiredSkills.map((r) => r.skillId),
+      });
+      if (!elig.eligible) {
         throw new AuthApiException(
-          "You are not assigned to perform this service.",
+          elig.reason || "You are not assigned to perform this service.",
           403
         );
       }
@@ -1109,12 +1144,19 @@ export class BookingsService {
           409
         );
       }
-      if (
-        (validatedStaff.serviceIds ?? []).length > 0 &&
-        !validatedStaff.serviceIds.includes(booking.service.id)
-      ) {
+      const elig = checkStaffServiceEligibility({
+        staffProviderId: validatedStaff.providerId,
+        serviceProviderId: booking.providerId,
+        staffIsActive: validatedStaff.isActive,
+        staffUserIsActive: validatedStaff.user?.isActive ?? true,
+        staffServiceIds: validatedStaff.serviceIds,
+        staffApprovedSkillIds: validatedStaff.approvedSkills.map((sk) => sk.skillId),
+        serviceId: booking.service.id,
+        serviceRequiredSkillIds: booking.service.requiredSkills.map((r) => r.skillId),
+      });
+      if (!elig.eligible) {
         throw new AuthApiException(
-          "Selected staff member is not assigned to perform this service.",
+          elig.reason || "Selected staff member is not assigned to perform this service.",
           400
         );
       }

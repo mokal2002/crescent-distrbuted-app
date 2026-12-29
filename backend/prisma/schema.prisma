@@ -27,6 +27,17 @@ enum ServiceDeliveryType {
   ONSITE
 }
 
+enum StaffType {
+  REGULAR
+  FREELANCER
+}
+
+enum SkillRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum PriceType {
   FIXED
   HOURLY
@@ -275,6 +286,7 @@ model Service {
   reviews          Review[]
   favorites        Favorite[]
   conversations    Conversation[]
+  requiredSkills   ServiceSkill[]
 
   @@index([categoryId])
   @@index([providerId])
@@ -293,6 +305,8 @@ model StaffMember {
   phone        String?
   role         String?
   avatarUrl    String?
+  bio          String?   @db.Text
+  staffType    StaffType @default(REGULAR)
   userId       String?   @unique
   user         User?     @relation("StaffUser", fields: [userId], references: [id], onDelete: SetNull)
   isActive     Boolean   @default(true)
@@ -302,11 +316,14 @@ model StaffMember {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  providerId   String
-  provider     User      @relation("ProviderStaff", fields: [providerId], references: [id], onDelete: Cascade)
-  bookings     Booking[]
+  providerId     String
+  provider       User                @relation("ProviderStaff", fields: [providerId], references: [id], onDelete: Cascade)
+  bookings       Booking[]
+  approvedSkills StaffSkill[]
+  skillRequests  StaffSkillRequest[]
 
   @@index([providerId])
+  @@index([providerId, staffType])
 }
 
 model Booking {
@@ -952,4 +969,62 @@ model CustomerAddress {
 
   @@index([userId, isDefault])
   @@index([userId, createdAt])
+}
+
+model Skill {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  slug        String         @unique
+  category    String?
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+
+  services    ServiceSkill[]
+  staffSkills StaffSkill[]
+
+  @@index([isActive, category, name])
+}
+
+model ServiceSkill {
+  id        String   @id @default(cuid())
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  skillId   String
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([serviceId, skillId])
+  @@index([skillId])
+}
+
+model StaffSkill {
+  id            String      @id @default(cuid())
+  staffMemberId String
+  staffMember   StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+  skillId       String
+  skill         Skill       @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  approvedById  String?
+  approvedAt    DateTime    @default(now())
+
+  @@unique([staffMemberId, skillId])
+  @@index([skillId])
+}
+
+model StaffSkillRequest {
+  id                      String             @id @default(cuid())
+  staffMemberId           String
+  staffMember             StaffMember        @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+  providerId              String
+  requestedAddSkillIds    String[]           @default([])
+  requestedRemoveSkillIds String[]           @default([])
+  notes                   String?            @db.Text
+  status                  SkillRequestStatus @default(PENDING)
+  reviewedById            String?
+  reviewNotes             String?            @db.Text
+  reviewedAt              DateTime?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  @@index([providerId, status, createdAt])
+  @@index([staffMemberId, status, createdAt])
 }
