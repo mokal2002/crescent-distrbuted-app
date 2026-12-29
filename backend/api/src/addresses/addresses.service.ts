@@ -62,6 +62,8 @@ export class AddressesService {
           state: data.state,
           country: data.country || "India",
           pinCode: data.pinCode,
+          latitude: data.latitude ?? null,
+          longitude: data.longitude ?? null,
           instructions: data.instructions || null,
           isDefault: shouldBeDefault,
         },
@@ -118,6 +120,10 @@ export class AddressesService {
           ...(data.state !== undefined ? { state: data.state } : {}),
           ...(data.country !== undefined ? { country: data.country } : {}),
           ...(data.pinCode !== undefined ? { pinCode: data.pinCode } : {}),
+          ...(data.latitude !== undefined ? { latitude: data.latitude } : {}),
+          ...(data.longitude !== undefined
+            ? { longitude: data.longitude }
+            : {}),
           ...(data.instructions !== undefined
             ? { instructions: data.instructions || null }
             : {}),

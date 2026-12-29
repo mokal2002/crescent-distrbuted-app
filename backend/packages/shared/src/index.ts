@@ -111,6 +111,8 @@ export const CustomerAddressSchema = z.object({
     .trim()
     .regex(INDIAN_PINCODE_REGEX, "Enter a valid 6-digit Indian PIN code"),
   instructions: z.string().trim().max(500).optional().or(z.literal("")),
+  latitude: z.coerce.number().min(-90).max(90).nullable().optional(),
+  longitude: z.coerce.number().min(-180).max(180).nullable().optional(),
   isDefault: z.boolean().optional().default(false),
 });
 
