@@ -24,8 +24,21 @@ import {
   intervalsOverlap,
   validateSchedulingRules,
 } from "../common/scheduling";
+import {
+  acquireCapacityLocksInTx,
+  evaluateSlotCapacity,
+  getServiceQualifiedStaff,
+} from "../common/capacity";
 import { loadApiEnv } from "../config/env";
 import { MailService } from "../mail/mail.service";
+
+function sanitizeBookingForResponse<T extends { capacityReservedStaffId?: unknown }>(
+  booking: T
+): Omit<T, "capacityReservedStaffId"> {
+  if (!booking || typeof booking !== "object") return booking;
+  const { capacityReservedStaffId: _omit, ...rest } = booking;
+  return rest;
+}
 
 @Injectable()
 export class BookingsService {
@@ -167,35 +180,36 @@ export class BookingsService {
         ])
       : [await this.prisma.booking.findMany(bookingQuery), 0];
 
-    const sanitizedBookings =
-      user.role === "STAFF" && staffRecord
-        ? bookings.map((b) => {
-            const isAssignedToMe = b.staffId === staffRecord!.id;
-            if (!isAssignedToMe) {
-              return {
-                ...b,
-                serviceAddress: null,
-                customer: {
-                  id: b.customer.id,
-                  name: "Customer",
-                  email: "",
-                  phone: null,
-                  avatarUrl: null,
-                },
-              };
-            }
-            return {
-              ...b,
-              customer: {
-                id: b.customer.id,
-                name: b.customer.name,
-                email: "",
-                phone: b.customer.phone,
-                avatarUrl: b.customer.avatarUrl,
-              },
-            };
-          })
-        : bookings;
+    const sanitizedBookings = bookings.map((b) => {
+      const clean = sanitizeBookingForResponse(b);
+      if (user.role === "STAFF" && staffRecord) {
+        const isAssignedToMe = clean.staffId === staffRecord!.id;
+        if (!isAssignedToMe) {
+          return {
+            ...clean,
+            serviceAddress: null,
+            customer: {
+              id: clean.customer.id,
+              name: "Customer",
+              email: "",
+              phone: null,
+              avatarUrl: null,
+            },
+          };
+        }
+        return {
+          ...clean,
+          customer: {
+            id: clean.customer.id,
+            name: clean.customer.name,
+            email: "",
+            phone: clean.customer.phone,
+            avatarUrl: clean.customer.avatarUrl,
+          },
+        };
+      }
+      return clean;
+    });
 
     if (isPaginated) {
       return {
@@ -276,6 +290,7 @@ export class BookingsService {
             bookingBufferMinutes: true,
             minBookingNoticeMinutes: true,
             maxAdvanceBookingDays: true,
+            timezone: true,
           },
         },
       },
@@ -440,69 +455,52 @@ export class BookingsService {
 
     const { booking, outboxKeys } = await this.prisma.$transaction(
       async (tx) => {
-        if (!staffId) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`provider:${service.providerId}:${dateKey}`}))`;
-        }
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`service:${serviceId}:${dateKey}`}))`;
-        if (staffId) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`staff:${staffId}:${dateKey}`}))`;
-        }
+        const providerStaff = await tx.staffMember.findMany({
+          where: { providerId: service.providerId, isActive: true },
+          select: {
+            id: true,
+            name: true,
+            role: true,
+            staffType: true,
+            isActive: true,
+            workingHours: true,
+            leaveDates: true,
+            serviceIds: true,
+            user: { select: { isActive: true } },
+            approvedSkills: { select: { skillId: true } },
+          },
+        });
 
-        if (!staffId) {
-          await this.assertSoloProviderCapacityInTx(tx, {
-            providerId: service.providerId,
-            dateKey,
-            dayStart,
-            dayEnd,
-            startAt,
-            endAt,
-            bufferMinutes,
-          });
-        }
+        const requiredSkillIds = service.requiredSkills.map((r) => r.skillId);
+        const totalActiveStaffCount = providerStaff.length;
+        const qualifiedStaff = getServiceQualifiedStaff(providerStaff, {
+          id: service.id,
+          providerId: service.providerId,
+          openingHours: service.openingHours,
+          requiredSkillIds,
+        });
 
-        if (staffId) {
-          const staffDayBookings = await tx.booking.findMany({
-            where: {
-              staffId,
-              startDate: { gte: dayStart, lte: dayEnd },
-              status: { notIn: ["CANCELLED", "EXPIRED"] },
-            },
-            select: {
-              id: true,
-              startDate: true,
-              endDate: true,
-              timeSlot: true,
-              service: { select: { durationMinutes: true } },
-            },
-          });
+        const lockStaffIds = qualifiedStaff.map((s) => s.id);
+        if (staffId) lockStaffIds.push(staffId);
 
-          const hasStaffConflict = staffDayBookings.some((b) => {
-            const w = getExistingBookingWindow(b, b.service.durationMinutes);
-            return intervalsOverlap(
-              startAt,
-              endAt,
-              w.startAt,
-              w.endAt,
-              bufferMinutes
-            );
-          });
-          if (hasStaffConflict) {
-            throw new AuthApiException(
-              "Selected staff member is already booked for an overlapping time.",
-              409
-            );
-          }
-        }
+        await acquireCapacityLocksInTx(tx, {
+          providerId: service.providerId,
+          dateKey,
+          isSoloProvider: totalActiveStaffCount === 0,
+          staffIds: lockStaffIds,
+        });
 
-        const serviceDayBookings = await tx.booking.findMany({
+        const providerDayBookings = await tx.booking.findMany({
           where: {
-            serviceId,
+            providerId: service.providerId,
             startDate: { gte: dayStart, lte: dayEnd },
             status: { notIn: ["CANCELLED", "EXPIRED"] },
           },
           select: {
             id: true,
+            serviceId: true,
             staffId: true,
+            capacityReservedStaffId: true,
             startDate: true,
             endDate: true,
             timeSlot: true,
@@ -510,27 +508,44 @@ export class BookingsService {
           },
         });
 
-        const hasServiceOverlap = serviceDayBookings.some((b) => {
-          if (staffId && b.staffId && b.staffId !== staffId) {
-            return false;
-          }
-          if (b.timeSlot === timeSlot && !staffId) return true;
-          const w = getExistingBookingWindow(b, b.service.durationMinutes);
-          return intervalsOverlap(
-            startAt,
-            endAt,
-            w.startAt,
-            w.endAt,
-            bufferMinutes
-          );
+        const txSelectedStaff = staffId
+          ? providerStaff.find((s) => s.id === staffId) || null
+          : null;
+
+        const cap = evaluateSlotCapacity({
+          startAt,
+          endAt,
+          dateKey,
+          service: {
+            id: service.id,
+            providerId: service.providerId,
+            openingHours: service.openingHours,
+            requiredSkillIds,
+          },
+          provider: {
+            ...service.provider,
+            timezone: service.provider.timezone ?? "Asia/Kolkata",
+          },
+          totalActiveStaffCount,
+          qualifiedStaff,
+          dayBookings: providerDayBookings,
+          selectedStaff: txSelectedStaff,
         });
 
-        if (hasServiceOverlap) {
+        if (cap.availableCapacity <= 0) {
           throw new AuthApiException(
-            "This time slot is already booked. Please choose another time.",
+            staffId
+              ? "Selected staff member is already booked for an overlapping time."
+              : cap.unavailableReason ||
+                  "This time slot is already booked. Please choose another time.",
             409
           );
         }
+
+        const reservedStaffId =
+          staffId || cap.isSoloProvider
+            ? null
+            : (cap.freeEligibleStaff[0]?.id ?? null);
 
         const createdBooking = await tx.booking.create({
           data: {
@@ -539,6 +554,7 @@ export class BookingsService {
             customerId: user.id,
             providerId: service.providerId,
             staffId: staffId || null,
+            capacityReservedStaffId: reservedStaffId,
             staffAssignmentStatus: staffId ? "PENDING" : "NONE",
             serviceAddress: effectiveAddress,
             servicePinCode: effectivePinCode,
@@ -654,7 +670,7 @@ export class BookingsService {
       "Booking created"
     );
 
-    return { booking };
+    return { booking: sanitizeBookingForResponse(booking) };
   }
 
   async getBookingById(user: SessionUser, id: string) {
@@ -765,22 +781,23 @@ export class BookingsService {
       },
     });
 
+    const cleanBooking = sanitizeBookingForResponse(booking);
     const responseBooking = maskCustomerForOffer
       ? {
-          ...booking,
+          ...cleanBooking,
           serviceAddress: null,
-          addressSnapshot: booking.servicePinCode
-            ? { pinCode: booking.servicePinCode }
+          addressSnapshot: cleanBooking.servicePinCode
+            ? { pinCode: cleanBooking.servicePinCode }
             : null,
           customer: {
-            id: booking.customer.id,
-            name: booking.customer.name,
+            id: cleanBooking.customer.id,
+            name: cleanBooking.customer.name,
             email: null,
             phone: null,
             avatarUrl: null,
           },
         }
-      : booking;
+      : cleanBooking;
 
     return {
       booking: responseBooking,
@@ -830,6 +847,7 @@ export class BookingsService {
             bookingBufferMinutes: true,
             minBookingNoticeMinutes: true,
             maxAdvanceBookingDays: true,
+            timezone: true,
           },
         },
         customer: { select: { email: true, name: true } },
@@ -1241,68 +1259,102 @@ export class BookingsService {
         dayEnd.setHours(23, 59, 59, 999);
         const dateKey = dayStart.toISOString().slice(0, 10);
 
+        let rescheduleReservedStaffId: string | null | undefined;
         if (isReschedule && nextTimeSlot) {
           const effectiveStaffId = validatedStaff
             ? validatedStaff.id
             : booking.staffId;
-          if (!effectiveStaffId) {
-            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`provider:${booking.providerId}:${dateKey}`}))`;
-          }
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`service:${booking.serviceId}:${dateKey}`}))`;
+          const providerStaff = await tx.staffMember.findMany({
+            where: { providerId: booking.providerId, isActive: true },
+            select: {
+              id: true,
+              name: true,
+              role: true,
+              staffType: true,
+              isActive: true,
+              workingHours: true,
+              leaveDates: true,
+              serviceIds: true,
+              user: { select: { isActive: true } },
+              approvedSkills: { select: { skillId: true } },
+            },
+          });
+          const requiredSkillIds = booking.service.requiredSkills.map(
+            (r) => r.skillId
+          );
+          const totalActiveStaffCount = providerStaff.length;
+          const qualifiedStaff = getServiceQualifiedStaff(providerStaff, {
+            id: booking.service.id,
+            providerId: booking.providerId,
+            openingHours: booking.service.openingHours,
+            requiredSkillIds,
+          });
+          const lockStaffIds = qualifiedStaff.map((s) => s.id);
+          if (effectiveStaffId) lockStaffIds.push(effectiveStaffId);
 
-          if (!effectiveStaffId) {
-            await this.assertSoloProviderCapacityInTx(tx, {
-              providerId: booking.providerId,
-              dateKey,
-              dayStart,
-              dayEnd,
-              startAt: targetWin.startAt,
-              endAt: targetWin.endAt,
-              bufferMinutes,
-              excludeBookingId: booking.id,
-            });
-          }
+          await acquireCapacityLocksInTx(tx, {
+            providerId: booking.providerId,
+            dateKey,
+            isSoloProvider: totalActiveStaffCount === 0,
+            staffIds: lockStaffIds,
+          });
 
-          const dayBookings = await tx.booking.findMany({
+          const providerDayBookings = await tx.booking.findMany({
             where: {
               id: { not: booking.id },
-              serviceId: booking.serviceId,
+              providerId: booking.providerId,
               startDate: { gte: dayStart, lte: dayEnd },
               status: { notIn: ["CANCELLED", "EXPIRED"] },
             },
             select: {
               id: true,
+              serviceId: true,
               staffId: true,
+              capacityReservedStaffId: true,
               startDate: true,
               endDate: true,
               timeSlot: true,
               service: { select: { durationMinutes: true } },
             },
           });
-          const hasConflict = dayBookings.some((b) => {
-            if (
-              effectiveStaffId &&
-              b.staffId &&
-              b.staffId !== effectiveStaffId
-            ) {
-              return false;
-            }
-            if (b.timeSlot === nextTimeSlot && !effectiveStaffId) return true;
-            const w = getExistingBookingWindow(b, b.service.durationMinutes);
-            return intervalsOverlap(
-              targetWin.startAt,
-              targetWin.endAt,
-              w.startAt,
-              w.endAt,
-              bufferMinutes
-            );
+
+          const txSelectedStaff = effectiveStaffId
+            ? providerStaff.find((s) => s.id === effectiveStaffId) || null
+            : null;
+
+          const cap = evaluateSlotCapacity({
+            startAt: targetWin.startAt,
+            endAt: targetWin.endAt,
+            dateKey,
+            service: {
+              id: booking.service.id,
+              providerId: booking.providerId,
+              openingHours: booking.service.openingHours,
+              requiredSkillIds,
+            },
+            provider: {
+              ...booking.provider,
+              timezone: booking.provider.timezone ?? "Asia/Kolkata",
+            },
+            totalActiveStaffCount,
+            qualifiedStaff,
+            dayBookings: providerDayBookings,
+            selectedStaff: txSelectedStaff,
+            excludeBookingId: booking.id,
           });
-          if (hasConflict) {
+
+          if (cap.availableCapacity <= 0) {
             throw new AuthApiException(
-              "Selected time slot is already booked. Please choose another.",
+              cap.unavailableReason ||
+                "Selected time slot is already booked. Please choose another.",
               409
             );
           }
+
+          rescheduleReservedStaffId =
+            !effectiveStaffId && !cap.isSoloProvider
+              ? (cap.freeEligibleStaff[0]?.id ?? null)
+              : null;
         }
 
         const staffToCheck =
@@ -1363,6 +1415,7 @@ export class BookingsService {
               },
               data: {
                 staffId: myStaff!.id,
+                capacityReservedStaffId: null,
                 staffAssignmentStatus: "ACCEPTED",
                 staffRejectionReason: null,
                 statusHistory: nextHistory,
@@ -1397,9 +1450,15 @@ export class BookingsService {
             },
             data: {
               ...(staffAction === "ACCEPT"
-                ? { staffAssignmentStatus: "ACCEPTED", staffRejectionReason: null }
+                ? {
+                    staffAssignmentStatus: "ACCEPTED",
+                    staffRejectionReason: null,
+                    capacityReservedStaffId: null,
+                  }
                 : {
                     staffId: null,
+                    capacityReservedStaffId:
+                      booking.capacityReservedStaffId ?? myStaff!.id,
                     staffAssignmentStatus: "REJECTED",
                     staffRejectionReason:
                       parsed.data.staffRejectionReason?.trim() ||
@@ -1431,20 +1490,35 @@ export class BookingsService {
               ...(parsed.data.servicePinCode !== undefined
                 ? { servicePinCode: parsed.data.servicePinCode.trim() || null }
                 : {}),
-              ...(staffOfferAction
-                ? {
-                    staffId: null,
-                    staffAssignmentStatus:
-                      staffOfferAction === "OFFER" ? "OFFERED" : "NONE",
-                    staffRejectionReason: null,
-                  }
-                : isStaffAssign
+              ...(nextStatus === "CANCELLED" || nextStatus === "EXPIRED"
+                ? { capacityReservedStaffId: null }
+                : staffOfferAction
                   ? {
-                      staffId: validatedStaff ? validatedStaff.id : null,
-                      staffAssignmentStatus: validatedStaff ? "PENDING" : "NONE",
+                      staffId: null,
+                      capacityReservedStaffId:
+                        booking.capacityReservedStaffId ??
+                        booking.staffId ??
+                        null,
+                      staffAssignmentStatus:
+                        staffOfferAction === "OFFER" ? "OFFERED" : "NONE",
                       staffRejectionReason: null,
                     }
-                  : {}),
+                  : isStaffAssign
+                    ? {
+                        staffId: validatedStaff ? validatedStaff.id : null,
+                        capacityReservedStaffId: validatedStaff
+                          ? null
+                          : (booking.capacityReservedStaffId ??
+                            booking.staffId ??
+                            null),
+                        staffAssignmentStatus: validatedStaff
+                          ? "PENDING"
+                          : "NONE",
+                        staffRejectionReason: null,
+                      }
+                    : rescheduleReservedStaffId !== undefined
+                      ? { capacityReservedStaffId: rescheduleReservedStaffId }
+                      : {}),
               statusHistory: nextHistory,
             },
           });
@@ -1589,63 +1663,6 @@ export class BookingsService {
         .catch(() => {});
     }
 
-    return { booking: updated };
-  }
-
-  private async assertSoloProviderCapacityInTx(
-    tx: Prisma.TransactionClient,
-    params: {
-      providerId: string;
-      dateKey: string;
-      dayStart: Date;
-      dayEnd: Date;
-      startAt: Date;
-      endAt: Date;
-      bufferMinutes: number;
-      excludeBookingId?: string;
-    }
-  ): Promise<void> {
-    const activeStaffCount = await tx.staffMember.count({
-      where: { providerId: params.providerId, isActive: true },
-    });
-    if (activeStaffCount > 0) {
-      return;
-    }
-
-    const providerDayBookings = await tx.booking.findMany({
-      where: {
-        providerId: params.providerId,
-        ...(params.excludeBookingId
-          ? { id: { not: params.excludeBookingId } }
-          : {}),
-        startDate: { gte: params.dayStart, lte: params.dayEnd },
-        status: { notIn: ["CANCELLED", "EXPIRED"] },
-      },
-      select: {
-        id: true,
-        startDate: true,
-        endDate: true,
-        timeSlot: true,
-        service: { select: { durationMinutes: true } },
-      },
-    });
-
-    const hasProviderOverlap = providerDayBookings.some((b) => {
-      const w = getExistingBookingWindow(b, b.service.durationMinutes);
-      return intervalsOverlap(
-        params.startAt,
-        params.endAt,
-        w.startAt,
-        w.endAt,
-        params.bufferMinutes
-      );
-    });
-
-    if (hasProviderOverlap) {
-      throw new AuthApiException(
-        "This provider already has another booking during the selected time.",
-        409
-      );
-    }
+    return { booking: sanitizeBookingForResponse(updated) };
   }
 }

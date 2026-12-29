@@ -361,8 +361,9 @@ model Booking {
   customer              User          @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
   providerId            String
   provider              User          @relation("ProviderBookings", fields: [providerId], references: [id], onDelete: Restrict)
-  staffId               String?
-  staff                 StaffMember?  @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  staffId                  String?
+  staff                    StaffMember?  @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  capacityReservedStaffId  String?
 
   payments              Payment[]
   commission            Commission?
@@ -375,6 +376,7 @@ model Booking {
   @@index([status])
   @@index([serviceId, startDate])
   @@index([staffId, startDate])
+  @@index([capacityReservedStaffId, startDate])
   @@index([providerId, createdAt])
   @@index([customerId, createdAt])
   @@index([createdAt])

@@ -66,10 +66,17 @@ export function BookingWidget({
   const [bookedHours, setBookedHours] = useState(() => Math.max(1, Math.round(durationMinutes / 60)));
   const [loading, setLoading] = useState(false);
   const [availLoading, setAvailLoading] = useState(false);
+  const [availRefreshKey, setAvailRefreshKey] = useState(0);
   const [isHoliday, setIsHoliday] = useState(false);
-  const [slotStates, setSlotStates] = useState<{ timeSlot: string; available: boolean; reason?: string }[]>(
-    () => TIME_SLOTS.map((s) => ({ timeSlot: s, available: true }))
-  );
+  const [slotStates, setSlotStates] = useState<
+    {
+      timeSlot: string;
+      available: boolean;
+      availableCapacity?: number;
+      eligibleCapacity?: number;
+      reason?: string;
+    }[]
+  >(() => TIME_SLOTS.map((s) => ({ timeSlot: s, available: true })));
   const [eligibleStaff, setEligibleStaff] = useState<{ id: string; name: string; role: string | null; onLeave: boolean }[]>(
     () => staffMembers.map((s) => ({ ...s, onLeave: false }))
   );
@@ -151,7 +158,7 @@ export function BookingWidget({
       active = false;
       clearTimeout(t);
     };
-  }, [serviceId, date, effectiveDuration, staffId]);
+  }, [serviceId, date, effectiveDuration, staffId, availRefreshKey]);
 
   const isRemote = deliveryType === "REMOTE";
   const trimmedPin = servicePinCode.trim();
@@ -194,10 +201,14 @@ export function BookingWidget({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 409) {
+          setAvailRefreshKey((k) => k + 1);
+        }
         toast.error(data.error || "Could not complete booking");
         return;
       }
 
+      setAvailRefreshKey((k) => k + 1);
       toast.success(
         instantBooking
           ? `Booking ${data.booking.bookingNumber} created! Proceed to payment in your dashboard.`
@@ -289,6 +300,15 @@ export function BookingWidget({
                   }`}
                 >
                   <div>{s.timeSlot}</div>
+                  {s.available &&
+                    typeof s.availableCapacity === "number" &&
+                    s.availableCapacity > 0 && (
+                      <div className="text-[10px] font-normal text-muted-foreground">
+                        {s.availableCapacity === 1
+                          ? "1 appointment available"
+                          : `${s.availableCapacity} appointments available`}
+                      </div>
+                    )}
                   {!s.available && s.reason && (
                     <div className="text-[10px] no-underline truncate text-muted-foreground">{s.reason}</div>
                   )}

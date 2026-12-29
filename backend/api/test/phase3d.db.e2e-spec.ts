@@ -480,7 +480,7 @@ describeIfDb("Phase 3D Bookings — Real PostgreSQL (e2e)", () => {
     const s1Cookie = extractCookie(s1Login);
     const s2Cookie = extractCookie(s2Login);
 
-    // 1. Concurrent same-slot booking attempts (no staff) -> [201, 409]
+    // 1. Concurrent same-slot booking attempts (no staff, 2 eligible staff) -> both succeed, 3rd -> 409
     const raceDate = futureDateStr(20);
     const [r1, r2] = await Promise.all([
       request(app.getHttpServer())
@@ -504,10 +504,19 @@ describeIfDb("Phase 3D Bookings — Real PostgreSQL (e2e)", () => {
           servicePinCode: "400001",
         }),
     ]);
-    expect([r1.status, r2.status].sort((a, b) => a - b)).toEqual([201, 409]);
-    const winnerBookingId = (
-      r1.status === 201 ? r1.body.booking.id : r2.body.booking.id
-    ) as string;
+    expect([r1.status, r2.status]).toEqual([201, 201]);
+    await request(app.getHttpServer())
+      .post("/api/v1/bookings")
+      .set("Cookie", cust.cookie)
+      .set("Origin", ORIGIN)
+      .send({
+        serviceId: svc1.id,
+        startDate: raceDate,
+        timeSlot: "09:00 AM",
+        servicePinCode: "400001",
+      })
+      .expect(409);
+    const winnerBookingId = r1.body.booking.id as string;
 
     // 2. Concurrent same-staff booking attempts -> [201, 409]
     const staffRaceDate = futureDateStr(21);
@@ -588,18 +597,20 @@ describeIfDb("Phase 3D Bookings — Real PostgreSQL (e2e)", () => {
 
     // 5. Rescheduling buffer regression test (bookingBufferMinutes = 30, duration = 60)
     const bufDate = futureDateStr(24);
-    // Book 09:00 AM - 10:00 AM (with 30m buffer -> blocks until 10:30 AM, so 10:00 AM - 11:00 AM overlaps buffer, 10:30 AM - 11:30 AM is valid!)
-    await request(app.getHttpServer())
-      .post("/api/v1/bookings")
-      .set("Cookie", cust.cookie)
-      .set("Origin", ORIGIN)
-      .send({
-        serviceId: svc1.id,
-        startDate: bufDate,
-        timeSlot: "09:00 AM",
-        servicePinCode: "400001",
-      })
-      .expect(201);
+    // Book both eligible staff at 09:00 AM - 10:00 AM (with 30m buffer -> blocks until 10:30 AM, so 10:00 AM - 11:00 AM overlaps buffer, 10:30 AM - 11:30 AM is valid!)
+    for (let i = 0; i < 2; i++) {
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Cookie", cust.cookie)
+        .set("Origin", ORIGIN)
+        .send({
+          serviceId: svc1.id,
+          startDate: bufDate,
+          timeSlot: "09:00 AM",
+          servicePinCode: "400001",
+        })
+        .expect(201);
+    }
 
     const movable = await request(app.getHttpServer())
       .post("/api/v1/bookings")

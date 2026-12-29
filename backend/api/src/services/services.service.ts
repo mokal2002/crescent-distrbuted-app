@@ -3,7 +3,6 @@ import { Prisma, prisma as defaultPrisma, type PrismaClient } from "@crescent/db
 import {
   ServiceCreateSchema,
   ServiceUpdateSchema,
-  checkStaffServiceEligibility,
   getEffectiveServicePinCodes,
   slugify,
 } from "@crescent/shared";
@@ -20,10 +19,11 @@ import {
 import {
   STANDARD_TIME_SLOTS,
   computeBookingWindow,
-  getExistingBookingWindow,
-  intervalsOverlap,
-  validateSchedulingRules,
 } from "../common/scheduling";
+import {
+  evaluateSlotCapacity,
+  getServiceQualifiedStaff,
+} from "../common/capacity";
 
 @Injectable()
 export class ServicesService {
@@ -589,7 +589,6 @@ export class ServicesService {
 
     const duration =
       durationOverride >= 15 ? durationOverride : service.durationMinutes;
-    const bufferMinutes = service.provider.bookingBufferMinutes ?? 0;
 
     const firstWin = computeBookingWindow(
       dateParam,
@@ -606,6 +605,7 @@ export class ServicesService {
         id: true,
         serviceId: true,
         staffId: true,
+        capacityReservedStaffId: true,
         startDate: true,
         endDate: true,
         timeSlot: true,
@@ -614,18 +614,15 @@ export class ServicesService {
     });
 
     const requiredSkillIds = service.requiredSkills.map((r) => r.skillId);
-    const qualifiedStaff = service.provider.staffMembers.filter(
-      (s) =>
-        checkStaffServiceEligibility({
-          staffProviderId: service.providerId,
-          serviceProviderId: service.providerId,
-          staffIsActive: s.isActive,
-          staffUserIsActive: s.user?.isActive ?? true,
-          staffServiceIds: s.serviceIds,
-          staffApprovedSkillIds: s.approvedSkills.map((sk) => sk.skillId),
-          serviceId: service.id,
-          serviceRequiredSkillIds: requiredSkillIds,
-        }).eligible
+    const totalActiveStaffCount = service.provider.staffMembers.length;
+    const qualifiedStaff = getServiceQualifiedStaff(
+      service.provider.staffMembers,
+      {
+        id: service.id,
+        providerId: service.providerId,
+        openingHours: service.openingHours,
+        requiredSkillIds,
+      }
     );
     const selectedStaff = staffId
       ? service.provider.staffMembers.find((s) => s.id === staffId) || null
@@ -633,60 +630,32 @@ export class ServicesService {
 
     const slots = STANDARD_TIME_SLOTS.map((slot) => {
       const win = computeBookingWindow(dateParam, slot, duration);
-      const ruleCheck = validateSchedulingRules({
+      const cap = evaluateSlotCapacity({
         startAt: win.startAt,
         endAt: win.endAt,
         dateKey: win.dateKey,
-        service: { id: service.id, openingHours: service.openingHours },
+        service: {
+          id: service.id,
+          providerId: service.providerId,
+          openingHours: service.openingHours,
+          requiredSkillIds,
+        },
         provider: service.provider,
-        staff: selectedStaff,
+        totalActiveStaffCount,
+        qualifiedStaff,
+        dayBookings,
+        selectedStaff,
       });
-      if (!ruleCheck.ok) {
-        return { timeSlot: slot, available: false, reason: ruleCheck.error };
-      }
 
-      if (selectedStaff) {
-        const staffBusy = dayBookings.some((b) => {
-          if (b.staffId !== selectedStaff.id) return false;
-          const w = getExistingBookingWindow(b, b.service.durationMinutes);
-          return intervalsOverlap(
-            win.startAt,
-            win.endAt,
-            w.startAt,
-            w.endAt,
-            bufferMinutes
-          );
-        });
-        if (staffBusy) {
-          return {
-            timeSlot: slot,
-            available: false,
-            reason: "Selected staff is booked",
-          };
-        }
-      } else {
-        const serviceBusy = dayBookings.some((b) => {
-          if (b.serviceId !== service.id) return false;
-          if (b.timeSlot === slot) return true;
-          const w = getExistingBookingWindow(b, b.service.durationMinutes);
-          return intervalsOverlap(
-            win.startAt,
-            win.endAt,
-            w.startAt,
-            w.endAt,
-            bufferMinutes
-          );
-        });
-        if (serviceBusy) {
-          return {
-            timeSlot: slot,
-            available: false,
-            reason: "Already booked",
-          };
-        }
-      }
-
-      return { timeSlot: slot, available: true };
+      return {
+        timeSlot: slot,
+        available: cap.availableCapacity > 0,
+        availableCapacity: cap.availableCapacity,
+        eligibleCapacity: cap.eligibleCapacity,
+        ...(cap.availableCapacity === 0 && cap.unavailableReason
+          ? { reason: cap.unavailableReason }
+          : {}),
+      };
     });
 
     const eligibleStaff = qualifiedStaff.map((s) => ({
