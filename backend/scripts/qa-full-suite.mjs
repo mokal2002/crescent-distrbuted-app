@@ -102,8 +102,8 @@ async function main() {
     await req(`/api/admin/cms?kind=page&id=${xssPage.json.page.id}`, { method: "DELETE" }, admin.cookie);
   }
 
-  // 3. Lookup QA service
-  const svcList = await req("/api/services?q=QA%20Deep%20Clean");
+  // 3. Lookup QA service (ONSITE in 400001)
+  const svcList = await req("/api/services?q=QA%20Deep%20Clean&pinCode=400001");
   const qaService = (svcList.json?.services || []).find((s) => s.slug === "qa-deep-clean-service");
   record("Discovery", "QA service discoverable via /api/services", Boolean(qaService), qaService?.id);
 

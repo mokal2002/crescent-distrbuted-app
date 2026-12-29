@@ -48,7 +48,11 @@ async function main() {
     // 1. Provider A configures multi-interval weekly hours, disabled Sunday, holidays, and rules
     const holDate = new Date(Date.now() + 38 * 86_400_000).toISOString().slice(0, 10);
     const holEnd = new Date(Date.now() + 39 * 86_400_000).toISOString().slice(0, 10);
-    const workDate = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+    let workOffset = 40;
+    if (new Date(Date.now() + workOffset * 86_400_000).getDay() === 0) {
+      workOffset += 1;
+    }
+    const workDate = new Date(Date.now() + workOffset * 86_400_000).toISOString().slice(0, 10);
     const dayKey = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(`${workDate}T00:00:00`).getDay()];
 
     const putAvail = await fetch(`${BASE}/api/provider/availability`, {
@@ -90,7 +94,7 @@ async function main() {
     pass("Provider B blocked from modifying Provider A's staff schedule (403)");
 
     // 3. Staff A1 availability, leave date, and skill restriction (only svcClean)
-    const leaveDate = new Date(Date.now() + 41 * 86_400_000).toISOString().slice(0, 10);
+    const leaveDate = new Date(Date.now() + (workOffset + 1) * 86_400_000).toISOString().slice(0, 10);
     const staffPatch = await fetch(`${BASE}/api/staff`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Origin: ORIGIN, Cookie: provA.cookie },

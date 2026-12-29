@@ -81,6 +81,7 @@ async function main() {
         description: "Unverified provider draft service for Phase E2 verification testing.",
         price: 500,
         pricingType: "FIXED",
+        servicePinCodes: ["400001"],
         status: "DRAFT",
       }),
     });
@@ -98,6 +99,7 @@ async function main() {
         categoryId: catId,
         description: "Attempting direct publish while unverified must fail with 403.",
         price: 500,
+        servicePinCodes: ["400001"],
         status: "PUBLISHED",
       }),
     });
@@ -208,6 +210,7 @@ async function main() {
           categoryId: catId,
           description: "Subscription entitlement test service description (>= 20 chars).",
           price: 750,
+          servicePinCodes: ["400001"],
           status: "PUBLISHED",
         }),
       });
