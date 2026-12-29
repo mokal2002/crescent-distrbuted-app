@@ -17,7 +17,12 @@ import {
   CalendarCheck,
   CheckCircle2,
 } from "lucide-react";
-import { getSsrSessionUser, ssrApiGet, type SsrServiceCardItem } from "@/lib/ssr-api";
+import {
+  getSsrSelectedLocation,
+  getSsrSessionUser,
+  ssrApiGet,
+  type SsrServiceCardItem,
+} from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { ServiceCard } from "@/components/service-card";
@@ -55,9 +60,17 @@ export default async function HomePage({
 }: {
   searchParams?: Promise<Record<string, string | undefined>>;
 } = {}) {
-  const sp = searchParams ? await searchParams : {};
+  const [sp, selectedLocation] = await Promise.all([
+    searchParams ? searchParams : Promise.resolve({} as Record<string, string | undefined>),
+    getSsrSelectedLocation(),
+  ]);
   const pinCode = sp.pinCode?.trim() || "";
-  const validPin = pinCode && isValidIndianPinCode(pinCode) ? pinCode : "";
+  const validPin =
+    pinCode && isValidIndianPinCode(pinCode)
+      ? pinCode
+      : !sp.location?.trim() && selectedLocation?.pinCode
+        ? selectedLocation.pinCode
+        : "";
   const location = sp.location?.trim() || "";
   const rawDelivery = sp.deliveryType?.trim().toUpperCase();
   const deliveryType =

@@ -16,6 +16,7 @@ import { JsonParseExceptionFilter } from "./auth/filters/json-parse.filter";
 import { CategoriesModule } from "./categories/categories.module";
 import { EngagementModule } from "./engagement/engagement.module";
 import { HealthModule } from "./health/health.module";
+import { LocationModule } from "./location/location.module";
 import { MessagingModule } from "./messaging/messaging.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { OffersModule } from "./offers/offers.module";
@@ -33,6 +34,7 @@ import { RequestIdMiddleware } from "./common/request-id.middleware";
 @Module({
   imports: [
     HealthModule,
+    LocationModule,
     AuthModule,
     AddressesModule,
     EngagementModule,

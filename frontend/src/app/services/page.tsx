@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { Search, MapPin, SlidersHorizontal } from "lucide-react";
-import { getSsrSessionUser, ssrApiGet, type SsrServiceCardItem } from "@/lib/ssr-api";
+import {
+  getSsrSelectedLocation,
+  getSsrSessionUser,
+  ssrApiGet,
+  type SsrServiceCardItem,
+} from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { ServiceCard } from "@/components/service-card";
@@ -19,12 +24,20 @@ export default async function ServicesPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const params = await searchParams;
+  const [params, selectedLocation] = await Promise.all([
+    searchParams,
+    getSsrSelectedLocation(),
+  ]);
   const q = params.q?.trim() || "";
   const category = params.category?.trim() || "";
   const location = params.location?.trim() || "";
   const pinCode = params.pinCode?.trim() || "";
-  const validPin = pinCode && isValidIndianPinCode(pinCode) ? pinCode : "";
+  const validPin =
+    pinCode && isValidIndianPinCode(pinCode)
+      ? pinCode
+      : !location && selectedLocation?.pinCode
+        ? selectedLocation.pinCode
+        : "";
   const rawDelivery = params.deliveryType?.trim().toUpperCase();
   const deliveryType =
     rawDelivery === "REMOTE" || rawDelivery === "ONSITE" ? rawDelivery : "";

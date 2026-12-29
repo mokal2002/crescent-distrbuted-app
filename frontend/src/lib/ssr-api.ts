@@ -1,4 +1,9 @@
 import { cookies } from "next/headers";
+import {
+  LOCATION_COOKIE_NAME,
+  parseLocationJson,
+  type SelectedLocation,
+} from "./location-client";
 
 export type SsrUserRole = "CUSTOMER" | "PROVIDER" | "STAFF" | "ADMIN" | "SUPER_ADMIN";
 
@@ -73,6 +78,17 @@ async function buildCookieHeader(): Promise<string | undefined> {
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
   if (!sessionCookie?.value) return undefined;
   return `${SESSION_COOKIE_NAME}=${sessionCookie.value}`;
+}
+
+export async function getSsrSelectedLocation(): Promise<SelectedLocation | null> {
+  try {
+    const cookieStore = await cookies();
+    const raw = cookieStore.get(LOCATION_COOKIE_NAME)?.value;
+    if (!raw) return null;
+    return parseLocationJson(decodeURIComponent(raw));
+  } catch {
+    return null;
+  }
 }
 
 export async function ssrApiGet<T>(

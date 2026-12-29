@@ -23,6 +23,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/brand-logo";
+import { LocationSelector } from "@/components/location/location-selector";
 import { toast } from "sonner";
 
 export interface NavUser {
@@ -54,8 +55,11 @@ export function Navbar({ user }: { user: NavUser | null }) {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/85 backdrop-blur-md">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4 gap-4">
-        <BrandLogo className="shrink-0" />
+      <div className="container mx-auto flex h-16 items-center justify-between px-4 gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <BrandLogo className="shrink-0" />
+          <LocationSelector isLoggedIn={Boolean(user)} />
+        </div>
 
         <nav
           aria-label="Primary navigation"

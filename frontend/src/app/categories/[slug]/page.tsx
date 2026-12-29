@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MapPin } from "lucide-react";
-import { getSsrSessionUser, ssrApiGet, type SsrServiceCardItem } from "@/lib/ssr-api";
+import {
+  getSsrSelectedLocation,
+  getSsrSessionUser,
+  ssrApiGet,
+  type SsrServiceCardItem,
+} from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { ServiceCard } from "@/components/service-card";
@@ -20,10 +25,19 @@ export default async function CategoryDetailPage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [{ slug }, sp] = await Promise.all([params, searchParams]);
+  const [{ slug }, sp, selectedLocation] = await Promise.all([
+    params,
+    searchParams,
+    getSsrSelectedLocation(),
+  ]);
   const pinCode = sp.pinCode?.trim() || "";
-  const validPin = pinCode && isValidIndianPinCode(pinCode) ? pinCode : "";
   const location = sp.location?.trim() || "";
+  const validPin =
+    pinCode && isValidIndianPinCode(pinCode)
+      ? pinCode
+      : !location && selectedLocation?.pinCode
+        ? selectedLocation.pinCode
+        : "";
   const rawDelivery = sp.deliveryType?.trim().toUpperCase();
   const deliveryType =
     rawDelivery === "REMOTE" || rawDelivery === "ONSITE" ? rawDelivery : "";

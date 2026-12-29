@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { LocationProvider } from "@/components/location/location-context";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -33,8 +34,10 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
-          <Toaster richColors position="top-right" />
+          <LocationProvider>
+            {children}
+            <Toaster richColors position="top-right" />
+          </LocationProvider>
         </ThemeProvider>
       </body>
     </html>

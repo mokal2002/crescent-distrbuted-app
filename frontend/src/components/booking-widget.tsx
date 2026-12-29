@@ -15,6 +15,7 @@ import {
   AddressFormDialog,
   type SavedAddressItem,
 } from "@/components/dashboard/saved-addresses-panel";
+import { useLocationContext } from "@/components/location/location-context";
 import { toast } from "sonner";
 
 const TIME_SLOTS = [
@@ -48,6 +49,7 @@ export function BookingWidget({
   isLoggedIn: boolean;
 }) {
   const router = useRouter();
+  const { location: selectedLocation, setPickerOpen } = useLocationContext();
   const [date, setDate] = useState(() => {
     const tomorrow = new Date(Date.now() + 86_400_000);
     return tomorrow.toISOString().split("T")[0];
@@ -85,20 +87,33 @@ export function BookingWidget({
         const list = d.addresses as SavedAddressItem[];
         setSavedAddresses(list);
         if (list.length > 0) {
-          const def = list.find((a) => a.isDefault) || list[0];
+          const matchingSelected = selectedLocation?.addressId
+            ? list.find((a) => a.id === selectedLocation.addressId)
+            : undefined;
+          const def = matchingSelected || list.find((a) => a.isDefault) || list[0];
           setSelectedAddressId(def.id);
           setServicePinCode(def.pinCode);
           setServiceAddress(formatCustomerAddress(def));
           setUseManualAddress(false);
         } else {
           setUseManualAddress(true);
+          if (selectedLocation?.pinCode) {
+            setServicePinCode(selectedLocation.pinCode);
+            if (!serviceAddress) {
+              setServiceAddress(
+                [selectedLocation.area, selectedLocation.city, selectedLocation.state]
+                  .filter(Boolean)
+                  .join(", ")
+              );
+            }
+          }
         }
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [isLoggedIn]);
+  }, [isLoggedIn, selectedLocation?.addressId]);
 
   useEffect(() => {
     let active = true;
@@ -337,15 +352,26 @@ export function BookingWidget({
                 <Label className="flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5" /> Saved Service Address
                 </Label>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setAddAddressOpen(true)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add New
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setPickerOpen(true)}
+                    className="h-7 px-2 text-xs"
+                  >
+                    Map / GPS
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setAddAddressOpen(true)}
+                    className="h-7 px-2 text-xs gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add New
+                  </Button>
+                </div>
               </div>
               {savedAddresses.length > 0 && (
                 <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
