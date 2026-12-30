@@ -120,143 +120,109 @@ jobs:
 
       - name: "Backend QA Batch 0: Session Security & Observability"
         id: qa_batch_0
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b0.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-session-security.ts
+          bash backend/scripts/ci-proxy-stack.sh npx tsx backend/scripts/qa-session-security.ts
 
       - name: "Backend QA Batch 0b: Production Security Hardening"
         id: qa_batch_0b
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b0b.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-production-security.ts
-          npx tsx backend/scripts/qa-login-rate-limit.ts --mode=unit
-          npx tsx backend/scripts/qa-login-rate-limit.ts --mode=dev
+          bash backend/scripts/ci-proxy-stack.sh bash -c '
+            npx tsx backend/scripts/qa-production-security.ts
+            npx tsx backend/scripts/qa-login-rate-limit.ts --mode=unit
+            npx tsx backend/scripts/qa-login-rate-limit.ts --mode=dev
+          '
 
       - name: "Backend QA Batch 0c: Login Rate Limiting (Production Mode)"
         id: qa_batch_0c
+        env:
+          NODE_ENV: production
+          TRUST_PROXY_HEADERS: "true"
         run: |
-          set -euo pipefail
-          NODE_ENV=production TRUST_PROXY_HEADERS=true nohup ./node_modules/.bin/next start frontend --port 3000 > /tmp/crescent-b0c.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          BASE_URL=http://localhost:3000 npx tsx backend/scripts/qa-login-rate-limit.ts --mode=prod
+          bash backend/scripts/ci-proxy-stack.sh npx tsx backend/scripts/qa-login-rate-limit.ts --mode=prod
 
       - name: "Backend QA Batch 1: Notification Outbox, Worker & Phase A"
         id: qa_batch_1
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b1.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-notification-outbox.ts
-          npx tsx backend/scripts/notification-worker.ts --once
-          npx tsx backend/scripts/qa-phase-a.ts
+          bash backend/scripts/ci-proxy-stack.sh bash -c '
+            npx tsx backend/scripts/qa-notification-outbox.ts
+            npx tsx backend/scripts/notification-worker.ts --once
+            npx tsx backend/scripts/qa-phase-a.ts
+          '
 
       - name: "Backend QA Batch 2: Industry Audit & Provider Operations"
         id: qa_batch_2
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b2.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-industry-audit.ts
-          npx tsx backend/scripts/qa-provider-operations.ts
+          bash backend/scripts/ci-proxy-stack.sh bash -c '
+            npx tsx backend/scripts/qa-industry-audit.ts
+            npx tsx backend/scripts/qa-provider-operations.ts
+          '
 
       - name: "Backend QA Batch 3a: Multi-Provider Isolation"
         id: qa_batch_3a
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b3a.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-multi-provider-isolation.ts
+          bash backend/scripts/ci-proxy-stack.sh npx tsx backend/scripts/qa-multi-provider-isolation.ts
 
       - name: "Backend QA Batch 3b: Scheduling UI"
         id: qa_batch_3b
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b3b.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-scheduling-ui.ts
+          bash backend/scripts/ci-proxy-stack.sh npx tsx backend/scripts/qa-scheduling-ui.ts
 
       - name: "Backend QA Batch 4: Admin/Super Admin & Marketplace Workflows"
         id: qa_batch_4
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b4.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-admin-superadmin.ts
-          npx tsx backend/scripts/qa-admin-scalability.ts
-          npx tsx backend/scripts/qa-marketplace-workflows.ts
+          bash backend/scripts/ci-proxy-stack.sh bash -c '
+            npx tsx backend/scripts/qa-admin-superadmin.ts
+            npx tsx backend/scripts/qa-admin-scalability.ts
+            npx tsx backend/scripts/qa-marketplace-workflows.ts
+          '
 
       - name: "Backend QA Batch 4b: Customer Experience & Address Book"
         id: qa_batch_4b
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b4b.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-customer-experience.ts
+          bash backend/scripts/ci-proxy-stack.sh npx tsx backend/scripts/qa-customer-experience.ts
 
       - name: "Backend QA Batch 4c: Business Entitlements & Verification"
         id: qa_batch_4c
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b4c.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-business-entitlements.ts
+          bash backend/scripts/ci-proxy-stack.sh npx tsx backend/scripts/qa-business-entitlements.ts
 
       - name: "Backend QA Batch 5: Product Features & Payment Audit"
         id: qa_batch_5
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b5.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          npx tsx backend/scripts/qa-product-features.ts
-          npx tsx backend/scripts/qa-payment-audit-tests.ts
+          bash backend/scripts/ci-proxy-stack.sh bash -c '
+            npx tsx backend/scripts/qa-product-features.ts
+            npx tsx backend/scripts/qa-payment-audit-tests.ts
+          '
 
       - name: "Backend QA Batch 6: Payment Gateway & Full QA Suite"
         id: qa_batch_6
+        env:
+          TRUST_PROXY_HEADERS: "false"
         run: |
-          set -euo pipefail
-          rm -f .next/dev/lock
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-b6.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true; for j in $(seq 1 20); do ! curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && break; sleep 0.5; done; rm -f .next/dev/lock' EXIT
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health >/dev/null && break; sleep 1; done
-          node backend/scripts/qa-payment-gateway-tests.mjs
-          node backend/scripts/qa-full-suite.mjs
+          bash backend/scripts/ci-proxy-stack.sh bash -c '
+            node backend/scripts/qa-payment-gateway-tests.mjs
+            node backend/scripts/qa-full-suite.mjs
+          '
 
       - name: Run Playwright browser tests
         id: playwright
@@ -266,31 +232,9 @@ jobs:
           CORS_ORIGIN: http://localhost:3000
           TRUST_PROXY_HEADERS: "false"
           TOTP_ENCRYPTION_KEY: ci-only-ephemeral-totp-key-at-least-32-chars-long
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
         run: |
-          set -euo pipefail
-          nohup node backend/api/dist/main.js > /tmp/crescent-api-pw.log 2>&1 &
-          API_PID=$!
-          nohup ./node_modules/.bin/next dev frontend --port 3000 > /tmp/crescent-pw.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill $SERVER_PID $API_PID 2>/dev/null || true; pkill -f "next-server" 2>/dev/null || true; wait $SERVER_PID $API_PID 2>/dev/null || true' EXIT
-
-          for i in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:4000/api/v1/health > /dev/null; then
-              break
-            fi
-            sleep 1
-          done
-          curl -sf http://127.0.0.1:4000/api/v1/health > /dev/null
-
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:3000/api/health > /dev/null; then
-              break
-            fi
-            sleep 1
-          done
-
-          curl -sf http://localhost:3000/api/health > /dev/null
-          npm --workspace=@crescent/frontend exec playwright test
+          bash backend/scripts/ci-proxy-stack.sh npm --workspace=@crescent/frontend exec playwright test
 
       - name: Upload Playwright artifacts on failure
         if: failure()

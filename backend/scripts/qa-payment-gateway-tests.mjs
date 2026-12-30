@@ -3,7 +3,7 @@ import fs from "node:fs";
 import Stripe from "stripe";
 import assert from "node:assert/strict";
 
-const BASE = "http://localhost:3000";
+const BASE = process.env.QA_BASE_URL || process.env.BASE_URL || "http://localhost:3000";
 
 async function login(email, password = (process.env.QA_SEED_PASSWORD || (() => { const m = fs.existsSync(".env") ? fs.readFileSync(".env", "utf8").match(/^QA_SEED_PASSWORD="?([^"\r\n]+)"?/m) : null; return m ? m[1] : ""; })())) {
   const res = await fetch(`${BASE}/api/auth/login`, {
