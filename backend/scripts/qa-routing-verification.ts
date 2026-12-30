@@ -4,6 +4,20 @@ import path from "node:path";
 
 const BASE = (process.env.QA_BASE_URL || process.env.BASE_URL || "http://localhost:3000").replace(/\/+$/, "");
 
+function walkTsFiles(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkTsFiles(full));
+    } else if (/\.(ts|tsx)$/.test(entry.name)) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
 async function main() {
   // 1. NestJS-only endpoint (/api/skills has no Next.js route handler; Next.js returns 404)
   const skillsRes = await fetch(`${BASE}/api/skills`);
@@ -23,14 +37,21 @@ async function main() {
   assert.equal(originJson.error, "Missing request origin.", `Unexpected OriginGuard error payload: ${JSON.stringify(originJson)}`);
   console.log(`[PASS] POST ${BASE}/api/auth/login (no Origin) -> 403 (${originJson.error}; NestJS OriginGuard)`);
 
-  // 3. Frontend SSR page served by Next.js through Nginx
+  // 3. /api/auth/me unauthenticated contract via Nginx -> NestJS
+  const meRes = await fetch(`${BASE}/api/auth/me`);
+  assert.equal(meRes.status, 401, `Expected 401 from /api/auth/me, got ${meRes.status}`);
+  const meJson = (await meRes.json()) as { user?: unknown };
+  assert.equal(meJson.user, null, `Expected { user: null } from /api/auth/me, got ${JSON.stringify(meJson)}`);
+  console.log(`[PASS] GET ${BASE}/api/auth/me -> 401 ({ user: null }; NestJS AuthController)`);
+
+  // 4. Frontend SSR page served by Next.js through Nginx
   const homeRes = await fetch(`${BASE}/`);
   assert.equal(homeRes.status, 200, `Expected 200 from Next.js SSR / via Nginx, got ${homeRes.status}`);
   const homeHtml = await homeRes.text();
   assert.ok(homeHtml.includes("<html") || homeHtml.includes("<!DOCTYPE html"), "Expected HTML response from Next.js /");
   console.log(`[PASS] GET ${BASE}/ -> 200 (Next.js SSR via Nginx)`);
 
-  // 4. Phase 2: /api/health through Nginx must reach NestJS /api/v1/health
+  // 5. Phase 2/3: /api/health through Nginx must reach NestJS /api/v1/health
   const healthRes = await fetch(`${BASE}/api/health`);
   assert.equal(healthRes.status, 200, `Expected 200 from /api/health via Nginx, got ${healthRes.status}`);
   const healthJson = (await healthRes.json()) as { status?: string; service?: string; database?: string };
@@ -39,7 +60,7 @@ async function main() {
   assert.equal(healthJson.database, "connected");
   console.log(`[PASS] GET ${BASE}/api/health -> 200 (service=${healthJson.service}, database=${healthJson.database})`);
 
-  // 5. Phase 2: Legacy Next.js /api/admin/system/revalidate is removed
+  // 6. Phase 2/3: Legacy Next.js /api/admin/system/revalidate is removed
   const revalidateRes = await fetch(`${BASE}/api/admin/system/revalidate`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: new URL(BASE).origin },
@@ -48,16 +69,33 @@ async function main() {
   assert.equal(revalidateRes.status, 404, `Expected 404 for removed /api/admin/system/revalidate, got ${revalidateRes.status}`);
   console.log(`[PASS] POST ${BASE}/api/admin/system/revalidate -> 404 (legacy endpoint removed)`);
 
-  // 6. Phase 2 static boundary assertions
+  // 7. Phase 3 static boundary assertions: no Next.js auth or health route handlers, no @/lib/auth in UI/SSR
   const repoRoot = path.resolve(process.cwd());
-  const legacyRevalidateFile = path.join(repoRoot, "frontend", "src", "app", "api", "admin", "system", "revalidate", "route.ts");
-  assert.equal(fs.existsSync(legacyRevalidateFile), false, "Legacy Next.js revalidate route.ts must not exist");
-  const nextHealthFile = path.join(repoRoot, "frontend", "src", "app", "api", "health", "route.ts");
-  const nextHealthSource = fs.readFileSync(nextHealthFile, "utf8");
-  assert.equal(/@prisma\/client|@\/lib\/prisma/.test(nextHealthSource), false, "Next.js health route must not import Prisma");
-  console.log("[PASS] Static Phase 2 checks: no legacy revalidate route and no Prisma in Next.js health route");
+  const removedPaths = [
+    "frontend/src/app/api/admin/system/revalidate/route.ts",
+    "frontend/src/app/api/health/route.ts",
+    "frontend/src/app/api/auth/register/route.ts",
+    "frontend/src/app/api/auth/login/route.ts",
+    "frontend/src/app/api/auth/logout/route.ts",
+    "frontend/src/app/api/auth/me/route.ts",
+    "frontend/src/app/api/auth/change-password/route.ts",
+    "frontend/src/app/api/auth/forgot-password/route.ts",
+    "frontend/src/app/api/auth/sessions/route.ts",
+  ];
+  for (const rel of removedPaths) {
+    assert.equal(fs.existsSync(path.join(repoRoot, rel)), false, `Legacy route must not exist: ${rel}`);
+  }
 
-  console.log("ROUTING VERIFICATION PASSED: /api/* and /api/health reach NestJS through Nginx.");
+  const frontendSrc = path.join(repoRoot, "frontend", "src");
+  for (const filePath of walkTsFiles(frontendSrc)) {
+    const rel = path.relative(repoRoot, filePath).replace(/\\/g, "/");
+    if (rel.startsWith("frontend/src/app/api/") || rel.startsWith("frontend/src/lib/")) continue;
+    const contents = fs.readFileSync(filePath, "utf8");
+    assert.equal(/@\/lib\/auth/.test(contents), false, `Presentation/SSR file must not import @/lib/auth: ${rel}`);
+  }
+  console.log("[PASS] Static Phase 3 checks: legacy auth/health/revalidate routes removed & 0 @/lib/auth imports in UI/SSR");
+
+  console.log("ROUTING VERIFICATION PASSED: /api/*, /api/auth/*, and /api/health reach NestJS through Nginx.");
 }
 
 main().catch((err) => {

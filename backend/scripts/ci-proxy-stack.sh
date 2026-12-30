@@ -47,12 +47,12 @@ done
 curl -sf http://127.0.0.1:4000/api/v1/health >/dev/null
 
 for _ in $(seq 1 60); do
-  if curl -sf http://127.0.0.1:3001/api/health >/dev/null 2>&1; then
+  if node -e "const s=require('net').connect(3001,'127.0.0.1');s.on('connect',()=>{s.destroy();process.exit(0)});s.on('error',()=>process.exit(1))" >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
-curl -sf http://127.0.0.1:3001/api/health >/dev/null
+node -e "const s=require('net').connect(3001,'127.0.0.1');s.on('connect',()=>{s.destroy();process.exit(0)});s.on('error',()=>process.exit(1))"
 
 for _ in $(seq 1 30); do
   if curl -sf http://localhost:3000/api/skills >/dev/null 2>&1; then
