@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
 const BASE = (process.env.QA_BASE_URL || process.env.BASE_URL || "http://localhost:3000").replace(/\/+$/, "");
 
@@ -10,7 +12,7 @@ async function main() {
   assert.ok(Array.isArray(skillsJson.skills), "Expected { skills: [] } payload from NestJS SkillsController");
   console.log(`[PASS] GET ${BASE}/api/skills -> 200 (NestJS SkillsController, ${skillsJson.skills.length} skills)`);
 
-  // 2. OriginGuard enforcement on /api/auth/login (NestJS returns 403 Missing request origin; Next.js has no OriginGuard)
+  // 2. OriginGuard enforcement on /api/auth/login (NestJS returns 403 Missing request origin.; Next.js has no OriginGuard)
   const originRes = await fetch(`${BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -28,14 +30,34 @@ async function main() {
   assert.ok(homeHtml.includes("<html") || homeHtml.includes("<!DOCTYPE html"), "Expected HTML response from Next.js /");
   console.log(`[PASS] GET ${BASE}/ -> 200 (Next.js SSR via Nginx)`);
 
-  // 4. Documented Phase 2 exception: /api/health still routes to Next.js until Phase 2
+  // 4. Phase 2: /api/health through Nginx must reach NestJS /api/v1/health
   const healthRes = await fetch(`${BASE}/api/health`);
-  assert.equal(healthRes.status, 200, `Expected 200 from /api/health, got ${healthRes.status}`);
-  const healthJson = (await healthRes.json()) as { status?: string; service?: string };
+  assert.equal(healthRes.status, 200, `Expected 200 from /api/health via Nginx, got ${healthRes.status}`);
+  const healthJson = (await healthRes.json()) as { status?: string; service?: string; database?: string };
   assert.equal(healthJson.status, "ok");
-  console.log(`[INFO] GET ${BASE}/api/health -> 200 (service=${healthJson.service ?? "nextjs-phase2-exception"})`);
+  assert.equal(healthJson.service, "crescent-api", `Expected /api/health to reach NestJS (crescent-api), got ${JSON.stringify(healthJson)}`);
+  assert.equal(healthJson.database, "connected");
+  console.log(`[PASS] GET ${BASE}/api/health -> 200 (service=${healthJson.service}, database=${healthJson.database})`);
 
-  console.log("ROUTING VERIFICATION PASSED: /api/* reaches NestJS through Nginx.");
+  // 5. Phase 2: Legacy Next.js /api/admin/system/revalidate is removed
+  const revalidateRes = await fetch(`${BASE}/api/admin/system/revalidate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: new URL(BASE).origin },
+    body: JSON.stringify({}),
+  });
+  assert.equal(revalidateRes.status, 404, `Expected 404 for removed /api/admin/system/revalidate, got ${revalidateRes.status}`);
+  console.log(`[PASS] POST ${BASE}/api/admin/system/revalidate -> 404 (legacy endpoint removed)`);
+
+  // 6. Phase 2 static boundary assertions
+  const repoRoot = path.resolve(process.cwd());
+  const legacyRevalidateFile = path.join(repoRoot, "frontend", "src", "app", "api", "admin", "system", "revalidate", "route.ts");
+  assert.equal(fs.existsSync(legacyRevalidateFile), false, "Legacy Next.js revalidate route.ts must not exist");
+  const nextHealthFile = path.join(repoRoot, "frontend", "src", "app", "api", "health", "route.ts");
+  const nextHealthSource = fs.readFileSync(nextHealthFile, "utf8");
+  assert.equal(/@prisma\/client|@\/lib\/prisma/.test(nextHealthSource), false, "Next.js health route must not import Prisma");
+  console.log("[PASS] Static Phase 2 checks: no legacy revalidate route and no Prisma in Next.js health route");
+
+  console.log("ROUTING VERIFICATION PASSED: /api/* and /api/health reach NestJS through Nginx.");
 }
 
 main().catch((err) => {

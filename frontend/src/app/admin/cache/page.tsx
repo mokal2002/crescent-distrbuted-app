@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,23 +9,25 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
-export default function AdminCachePage() {
-  const [running, setRunning] = useState(false);
-  const [lastCleared, setLastCleared] = useState<string[]>([]);
+const DYNAMIC_MARKETPLACE_PATHS = [
+  "/",
+  "/services",
+  "/categories",
+  "/providers",
+  "/offers",
+] as const;
 
-  async function revalidateAll() {
+export default function AdminCachePage() {
+  const router = useRouter();
+  const [running, setRunning] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState<string[]>([]);
+
+  function refreshView() {
     setRunning(true);
     try {
-      const res = await fetch("/api/admin/system/revalidate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const d = await res.json();
-      if (res.ok) {
-        setLastCleared(d.revalidated || []);
-        toast.success("Next.js page caches revalidated");
-      }
+      router.refresh();
+      setLastRefreshed([...DYNAMIC_MARKETPLACE_PATHS]);
+      toast.success("Refreshed current view; public pages render dynamically from NestJS");
     } finally {
       setRunning(false);
     }
@@ -34,22 +37,22 @@ export default function AdminCachePage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Cache System"
-        description="Safely revalidate dynamic Next.js marketplace routes after bulk configuration changes."
+        description="Public marketplace pages render dynamically from NestJS on every request; refresh the current view below."
         breadcrumbs={[{ label: "Website & System" }, { label: "Cache System" }]}
       />
       <Card className="rounded-2xl border-border/80 shadow-xs max-w-xl">
-        <CardHeader><CardTitle className="text-base">Route Cache Revalidation</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Dynamic Render Status</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Clears cached server renders for Homepage, Services, Categories, Providers, and Offers and records an audit log entry.
+            Homepage, Services, Categories, Providers, and Offers fetch fresh data from NestJS with dynamic rendering (`no-store`), so admin mutations are visible immediately without server-side cache invalidation.
           </p>
-          <Button onClick={revalidateAll} disabled={running} className="gap-2">
+          <Button onClick={refreshView} disabled={running} className="gap-2">
             <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} />
-            {running ? "Revalidating..." : "Revalidate Marketplace Cache"}
+            {running ? "Refreshing..." : "Refresh Current View"}
           </Button>
-          {lastCleared.length > 0 && (
+          {lastRefreshed.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-2">
-              {lastCleared.map((p) => <Badge key={p} variant="secondary">{p}</Badge>)}
+              {lastRefreshed.map((p) => <Badge key={p} variant="secondary">{p}</Badge>)}
             </div>
           )}
         </CardContent>
