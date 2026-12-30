@@ -44,16 +44,33 @@ async function main() {
   assert.equal(meJson.user, null, `Expected { user: null } from /api/auth/me, got ${JSON.stringify(meJson)}`);
   console.log(`[PASS] GET ${BASE}/api/auth/me -> 401 ({ user: null }; NestJS AuthController)`);
 
-  // 4. Phase 4 endpoints through Nginx reach NestJS
+  // 4. Phase 4 & 5 endpoints through Nginx reach NestJS
   const categoriesRes = await fetch(`${BASE}/api/categories`);
-  assert.equal(categoriesRes.status, 200, `Expected 200 from /api/categories via Nginx, got ${categoriesRes.status}`);
+  assert.equal(categoriesRes.status, 200);
   const servicesRes = await fetch(`${BASE}/api/services`);
-  assert.equal(servicesRes.status, 200, `Expected 200 from /api/services via Nginx, got ${servicesRes.status}`);
+  assert.equal(servicesRes.status, 200);
   const offersRes = await fetch(`${BASE}/api/offers`);
-  assert.equal(offersRes.status, 200, `Expected 200 from /api/offers via Nginx, got ${offersRes.status}`);
+  assert.equal(offersRes.status, 200);
   const addressesUnauthRes = await fetch(`${BASE}/api/addresses`);
-  assert.equal(addressesUnauthRes.status, 401, `Expected 401 from unauthenticated /api/addresses, got ${addressesUnauthRes.status}`);
-  console.log(`[PASS] GET /api/categories (200), /api/services (200), /api/offers (200), /api/addresses (401) -> NestJS via Nginx`);
+  assert.equal(addressesUnauthRes.status, 401);
+  const reviewsRes = await fetch(`${BASE}/api/reviews`);
+  assert.equal(reviewsRes.status, 200);
+  const bookingsUnauthRes = await fetch(`${BASE}/api/bookings`);
+  assert.equal(bookingsUnauthRes.status, 401);
+  const notificationsUnauthRes = await fetch(`${BASE}/api/notifications`);
+  assert.equal(notificationsUnauthRes.status, 401);
+  const messagesUnauthRes = await fetch(`${BASE}/api/messages`);
+  assert.equal(messagesUnauthRes.status, 401);
+  const assignSettingsUnauthRes = await fetch(`${BASE}/api/provider/assignment-settings`);
+  assert.equal(assignSettingsUnauthRes.status, 401);
+  const travelSettingsUnauthRes = await fetch(`${BASE}/api/provider/travel-settings`);
+  assert.equal(travelSettingsUnauthRes.status, 401);
+  const uploadUnauthRes = await fetch(`${BASE}/api/upload`, {
+    method: "POST",
+    headers: { Origin: new URL(BASE).origin },
+  });
+  assert.equal(uploadUnauthRes.status, 401);
+  console.log("[PASS] Phase 4 & 5 endpoints (/api/reviews, /api/bookings, /api/notifications, /api/messages, /api/provider/*, /api/upload) -> NestJS via Nginx");
 
   // 5. Frontend SSR page served by Next.js through Nginx
   const homeRes = await fetch(`${BASE}/`);
@@ -71,16 +88,7 @@ async function main() {
   assert.equal(healthJson.database, "connected");
   console.log(`[PASS] GET ${BASE}/api/health -> 200 (service=${healthJson.service}, database=${healthJson.database})`);
 
-  // 7. Phase 2/3: Legacy Next.js /api/admin/system/revalidate is removed
-  const revalidateRes = await fetch(`${BASE}/api/admin/system/revalidate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: new URL(BASE).origin },
-    body: JSON.stringify({}),
-  });
-  assert.equal(revalidateRes.status, 404, `Expected 404 for removed /api/admin/system/revalidate, got ${revalidateRes.status}`);
-  console.log(`[PASS] POST ${BASE}/api/admin/system/revalidate -> 404 (legacy endpoint removed)`);
-
-  // 8. Static boundary assertions (Phases 2-4): deleted Next.js routes & prohibited UI/SSR imports
+  // 7. Static boundary assertions (Phases 2-5): deleted Next.js routes, deleted libs & prohibited logic
   const repoRoot = path.resolve(process.cwd());
   const removedPaths = [
     "frontend/src/app/api/admin/system/revalidate/route.ts",
@@ -103,26 +111,41 @@ async function main() {
     "frontend/src/app/api/services/[id]/route.ts",
     "frontend/src/app/api/services/[id]/availability/route.ts",
     "frontend/src/app/api/offers/route.ts",
+    "frontend/src/app/api/provider/availability/route.ts",
+    "frontend/src/app/api/provider/entitlements/route.ts",
+    "frontend/src/app/api/provider/verification/route.ts",
+    "frontend/src/app/api/staff/route.ts",
+    "frontend/src/app/api/bookings/route.ts",
+    "frontend/src/app/api/bookings/[id]/route.ts",
+    "frontend/src/app/api/notifications/route.ts",
+    "frontend/src/app/api/messages/route.ts",
+    "frontend/src/app/api/reviews/route.ts",
+    "frontend/src/app/api/reviews/[id]/route.ts",
+    "frontend/src/app/api/upload/route.ts",
+    "frontend/src/app/api/uploads/[...path]/route.ts",
+    "frontend/src/lib/storage.ts",
   ];
   for (const rel of removedPaths) {
-    assert.equal(fs.existsSync(path.join(repoRoot, rel)), false, `Legacy route must not exist: ${rel}`);
+    assert.equal(fs.existsSync(path.join(repoRoot, rel)), false, `Legacy file must not exist: ${rel}`);
   }
 
   const frontendSrc = path.join(repoRoot, "frontend", "src");
   for (const filePath of walkTsFiles(frontendSrc)) {
     const rel = path.relative(repoRoot, filePath).replace(/\\/g, "/");
-    if (rel.startsWith("frontend/src/app/api/") || rel.startsWith("frontend/src/lib/")) continue;
     const contents = fs.readFileSync(filePath, "utf8");
-    assert.equal(/@\/lib\/auth/.test(contents), false, `Presentation/SSR file must not import @/lib/auth: ${rel}`);
     assert.equal(
-      /\b(buildAddressSnapshot|normalizePinCodes|getEffectiveServicePinCodes|isServiceAvailableInPinCode)\b/.test(contents),
+      /\b(buildAddressSnapshot|normalizePinCodes|getEffectiveServicePinCodes|isServiceAvailableInPinCode|validateSchedulingRules|getExistingBookingWindow|saveUploadedFile)\b/.test(
+        contents
+      ),
       false,
-      `Presentation/SSR file must not call backend address/pincode business logic: ${rel}`
+      `Frontend must not retain removed backend domain logic: ${rel}`
     );
+    if (rel.startsWith("frontend/src/app/api/") || rel.startsWith("frontend/src/lib/")) continue;
+    assert.equal(/@\/lib\/(auth|entitlements|storage|scheduling)/.test(contents), false, `Presentation/SSR file must not import backend lib: ${rel}`);
   }
-  console.log("[PASS] Static Phase 4 checks: 11 legacy routes removed & 0 backend address/pincode logic in UI/SSR");
+  console.log("[PASS] Static Phase 5 checks: 12 legacy routes + storage.ts removed & 0 backend address/pincode/scheduling logic in UI/SSR");
 
-  console.log("ROUTING VERIFICATION PASSED: /api/*, /api/auth/*, /api/health, and Phase 4 routes reach NestJS through Nginx.");
+  console.log("ROUTING VERIFICATION PASSED: Phases 1-5 routes reach NestJS through Nginx.");
 }
 
 main().catch((err) => {
