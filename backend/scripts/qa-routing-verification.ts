@@ -70,7 +70,49 @@ async function main() {
     headers: { Origin: new URL(BASE).origin },
   });
   assert.equal(uploadUnauthRes.status, 401);
-  console.log("[PASS] Phase 4 & 5 endpoints (/api/reviews, /api/bookings, /api/notifications, /api/messages, /api/provider/*, /api/upload) -> NestJS via Nginx");
+  const payCheckoutUnauthRes = await fetch(`${BASE}/api/payments/checkout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: new URL(BASE).origin },
+    body: JSON.stringify({ bookingId: "nonexistent" }),
+  });
+  assert.equal(payCheckoutUnauthRes.status, 401);
+  const payStatusUnauthRes = await fetch(`${BASE}/api/payments/status?transactionId=nonexistent`);
+  assert.equal(payStatusUnauthRes.status, 401);
+  const payoutsUnauthRes = await fetch(`${BASE}/api/payouts`);
+  assert.equal(payoutsUnauthRes.status, 401);
+  const refundUnauthRes = await fetch(`${BASE}/api/refunds/request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: new URL(BASE).origin },
+    body: JSON.stringify({}),
+  });
+  assert.equal(refundUnauthRes.status, 401);
+
+  // Webhook raw-body & signature header forwarding through Nginx -> NestJS (no Origin header required; signature rejected)
+  const webhookStripeRes = await fetch(`${BASE}/api/payments/webhook/stripe`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "stripe-signature": "t=1700000000,v1=0000000000000000000000000000000000000000000000000000000000000000",
+    },
+    body: '{"id":"evt_routing_test","type":"checkout.session.completed"}',
+  });
+  assert.ok(
+    webhookStripeRes.status === 400 || webhookStripeRes.status === 503,
+    `Expected 400/503 from NestJS Stripe webhook verification via Nginx, got ${webhookStripeRes.status}`
+  );
+  const webhookRzpRes = await fetch(`${BASE}/api/payments/webhook/razorpay`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-razorpay-signature": "invalid-signature",
+    },
+    body: '{"event":"payment.captured"}',
+  });
+  assert.ok(
+    webhookRzpRes.status === 400 || webhookRzpRes.status === 503,
+    `Expected 400/503 from NestJS Razorpay webhook verification via Nginx, got ${webhookRzpRes.status}`
+  );
+  console.log("[PASS] Phase 4-6 endpoints & webhooks (/api/payments/*, /api/payouts, /api/refunds/request) -> NestJS via Nginx");
 
   // 5. Frontend SSR page served by Next.js through Nginx
   const homeRes = await fetch(`${BASE}/`);
@@ -123,6 +165,13 @@ async function main() {
     "frontend/src/app/api/reviews/[id]/route.ts",
     "frontend/src/app/api/upload/route.ts",
     "frontend/src/app/api/uploads/[...path]/route.ts",
+    "frontend/src/app/api/payments/checkout/route.ts",
+    "frontend/src/app/api/payments/status/route.ts",
+    "frontend/src/app/api/payments/verify/route.ts",
+    "frontend/src/app/api/payments/webhook/route.ts",
+    "frontend/src/app/api/payments/webhook/[gateway]/route.ts",
+    "frontend/src/app/api/refunds/request/route.ts",
+    "frontend/src/app/api/payouts/route.ts",
     "frontend/src/lib/storage.ts",
   ];
   for (const rel of removedPaths) {
@@ -142,8 +191,14 @@ async function main() {
     );
     if (rel.startsWith("frontend/src/app/api/") || rel.startsWith("frontend/src/lib/")) continue;
     assert.equal(/@\/lib\/(auth|entitlements|storage|scheduling)/.test(contents), false, `Presentation/SSR file must not import backend lib: ${rel}`);
+    assert.equal(
+      /@\/lib\/payments\/(payment-service|registry|types|gateways)/.test(contents),
+      false,
+      `Presentation/SSR file must not import backend payment module: ${rel}`
+    );
+    assert.equal(/\broundMoney\b/.test(contents), false, `Presentation/SSR file must not use roundMoney: ${rel}`);
   }
-  console.log("[PASS] Static Phase 5 checks: 12 legacy routes + storage.ts removed & 0 backend address/pincode/scheduling logic in UI/SSR");
+  console.log("[PASS] Static Phase 6 checks: 7 financial routes removed & 0 backend payment/roundMoney logic in UI/SSR");
 
   console.log("ROUTING VERIFICATION PASSED: Phases 1-5 routes reach NestJS through Nginx.");
 }
