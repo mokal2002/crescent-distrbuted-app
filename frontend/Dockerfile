@@ -15,8 +15,6 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json* ./
 COPY frontend ./frontend
-COPY backend/prisma ./backend/prisma
-RUN npx prisma generate --schema=backend/prisma/schema.prisma
 RUN npm run frontend:build
 
 FROM base AS runner
@@ -24,12 +22,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
-RUN mkdir -p /app/storage/uploads && chown -R nextjs:nodejs /app/storage
 
 COPY --from=builder /app/frontend/public ./frontend/public
 COPY --from=builder --chown=nextjs:nodejs /app/frontend/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/frontend/.next/static ./frontend/.next/static
-COPY --from=builder /app/backend/prisma ./backend/prisma
 
 USER nextjs
 EXPOSE 3000

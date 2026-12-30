@@ -6,13 +6,6 @@ export async function register() {
     return;
   }
 
-  const { exitOnInvalidProductionStartupEnv } = await import("@/lib/env");
   const { createLogger } = await import("@/lib/logger");
-
-  exitOnInvalidProductionStartupEnv((err) => {
-    createLogger("instrumentation").fatal(
-      { err },
-      "Production startup environment validation failed"
-    );
-  });
+  createLogger("instrumentation").info("Crescent presentation frontend initialized");
 }

@@ -21,21 +21,13 @@ services:
       dockerfile: frontend/Dockerfile
     container_name: crescent-app-staging
     restart: unless-stopped
-    depends_on:
-      postgres-staging:
-        condition: service_healthy
-    env_file:
-      - .env.staging
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_APP_URL: http://localhost:3001
       API_INTERNAL_URL: http://api-staging:4000
-      TRUST_PROXY_HEADERS: "true"
-      MEDIA_STORAGE_DRIVER: local
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     expose:
       - "3000"
-    volumes:
-      - staging_uploads:/app/storage
     healthcheck:
       test:
         [

@@ -4,12 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { unlink } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
-import {
-  checkRateLimit,
-  getClientIp,
-  getRateLimitStoreSize,
-  pruneRateLimitStore,
-} from "../../frontend/src/lib/rate-limit";
+import { RateLimitService } from "../api/src/auth/rate-limit.service";
+
+const rateLimit = new RateLimitService();
 
 const prisma = new PrismaClient();
 const BASE = process.env.QA_BASE_URL || "http://localhost:3000";
@@ -171,25 +168,22 @@ async function main() {
     assert.ok(got429, "PUT /api/auth/forgot-password must enforce rate limiting (429)");
     pass("Password reset endpoint rate limiting (429) verified");
 
-    // 5. Rate limiter expiry cleanup & trusted proxy IP extraction
+    // 5. Rate limiter expiry cleanup & trusted proxy IP extraction (via NestJS RateLimitService)
     const origTrust = process.env.TRUST_PROXY_HEADERS;
     process.env.TRUST_PROXY_HEADERS = "false";
-    const untrustedReq = new Request("http://localhost/api/test", {
-      headers: { "x-forwarded-for": "203.0.113.99" },
-    });
-    assert.equal(getClientIp(untrustedReq), null);
+    assert.equal(rateLimit.getClientIpFromHeaders({ "x-forwarded-for": "203.0.113.99" }), null);
 
     process.env.TRUST_PROXY_HEADERS = "true";
-    const trustedReq = new Request("http://localhost/api/test", {
-      headers: { "x-forwarded-for": "198.51.100.1, 203.0.113.50" },
-    });
-    assert.equal(getClientIp(trustedReq), "203.0.113.50");
+    assert.equal(
+      rateLimit.getClientIpFromHeaders({ "x-forwarded-for": "198.51.100.1, 203.0.113.50" }),
+      "203.0.113.50"
+    );
     process.env.TRUST_PROXY_HEADERS = origTrust;
 
-    checkRateLimit("qa-prune-test:1", 5, 10);
+    rateLimit.checkRateLimit("qa-prune-test:1", 5, 10);
     const futureNow = Date.now() + 1000;
-    const pruned = pruneRateLimitStore(futureNow);
-    assert.ok(pruned >= 1 && getRateLimitStoreSize() >= 0);
+    const pruned = rateLimit.prune(futureNow);
+    assert.ok(pruned >= 1);
     pass("Rate limiter expiry cleanup and trusted proxy header handling verified");
 
     console.log("\nPRODUCTION SECURITY HARDENING QA SUMMARY: All 5 checks passed.");
