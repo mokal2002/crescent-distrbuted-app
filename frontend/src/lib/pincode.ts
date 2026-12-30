@@ -4,32 +4,6 @@ export function isValidIndianPinCode(pin: string): boolean {
   return INDIAN_PINCODE_REGEX.test(pin.trim());
 }
 
-export function normalizePinCodes(input: unknown): {
-  valid: string[];
-  invalid: string[];
-} {
-  const rawList = Array.isArray(input)
-    ? input.map((v) => String(v))
-    : typeof input === "string"
-      ? input.split(/[\s,;]+/)
-      : [];
-
-  const validSet = new Set<string>();
-  const invalid: string[] = [];
-
-  for (const item of rawList) {
-    const trimmed = item.trim();
-    if (!trimmed) continue;
-    if (isValidIndianPinCode(trimmed)) {
-      validSet.add(trimmed);
-    } else {
-      invalid.push(trimmed);
-    }
-  }
-
-  return { valid: Array.from(validSet), invalid };
-}
-
 /**
  * Resolves effective Indian PIN codes where a service is available.
  * - If service.inheritProviderPinCodes is false, only service.servicePinCodes apply.

@@ -350,7 +350,12 @@ export class ServicesService {
       }
     }
 
-    return { service };
+    return {
+      service: {
+        ...service,
+        effectivePinCodes: getEffectiveServicePinCodes(service, service.provider),
+      },
+    };
   }
 
   async update(user: SessionUser, id: string, body: unknown) {

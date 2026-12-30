@@ -7,7 +7,6 @@ import { Footer } from "@/components/footer";
 import { BookingWidget } from "@/components/booking-widget";
 import { MessageProviderButton } from "@/components/message-provider-button";
 import { ServiceCard } from "@/components/service-card";
-import { getEffectiveServicePinCodes } from "@/lib/pincode";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -49,6 +48,7 @@ export default async function ServiceDetailPage({
     deliveryType: "REMOTE" | "ONSITE";
     servicePinCodes: string[];
     inheritProviderPinCodes: boolean;
+    effectivePinCodes?: string[];
     category: { id: string; name: string; slug: string };
     provider: {
       id: string;
@@ -311,7 +311,7 @@ export default async function ServiceDetailPage({
               instantBooking={service.instantBooking}
               durationMinutes={service.durationMinutes}
               staffMembers={service.provider.staffMembers}
-              effectivePinCodes={getEffectiveServicePinCodes(service, service.provider)}
+              effectivePinCodes={service.effectivePinCodes ?? []}
               isLoggedIn={Boolean(user)}
             />
           </div>
