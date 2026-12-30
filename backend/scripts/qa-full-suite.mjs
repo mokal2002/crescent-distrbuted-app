@@ -118,16 +118,34 @@ async function main() {
   // 5. Concurrency: Simultaneous booking on same slot (find a verified-available slot first)
   let raceDate = null;
   let slot = null;
+  let selectedStaffId = undefined;
   for (let offset = 2; offset <= 28 && !slot; offset += 1) {
     const d = new Date(Date.now() + offset * 86_400_000);
     if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
     const candidateDate = d.toISOString().slice(0, 10);
     const availRes = await req(`/api/services/${qaService.id}/availability?date=${candidateDate}`);
     if (availRes.status === 200 && !availRes.json?.isHoliday && Array.isArray(availRes.json?.slots)) {
-      const openSlot = availRes.json.slots.find((s) => s && s.available && s.timeSlot);
-      if (openSlot?.timeSlot) {
-        raceDate = candidateDate;
-        slot = openSlot.timeSlot;
+      const eligible = Array.isArray(availRes.json?.eligibleStaff)
+        ? availRes.json.eligibleStaff.find((s) => s && !s.onLeave && s.id)
+        : null;
+      if (eligible?.id) {
+        const staffAvailRes = await req(
+          `/api/services/${qaService.id}/availability?date=${candidateDate}&staffId=${encodeURIComponent(eligible.id)}`
+        );
+        if (staffAvailRes.status === 200 && !staffAvailRes.json?.isHoliday && Array.isArray(staffAvailRes.json?.slots)) {
+          const openSlot = staffAvailRes.json.slots.find((s) => s && s.available && s.timeSlot);
+          if (openSlot?.timeSlot) {
+            raceDate = candidateDate;
+            slot = openSlot.timeSlot;
+            selectedStaffId = eligible.id;
+          }
+        }
+      } else {
+        const openSlot = availRes.json.slots.find((s) => s && s.available && s.timeSlot);
+        if (openSlot?.timeSlot) {
+          raceDate = candidateDate;
+          slot = openSlot.timeSlot;
+        }
       }
     }
   }
@@ -135,9 +153,16 @@ async function main() {
     throw new Error("Could not find an available slot for simultaneous booking test");
   }
 
+  const racePayload = {
+    serviceId: qaService.id,
+    startDate: raceDate,
+    timeSlot: slot,
+    servicePinCode: "400001",
+    ...(selectedStaffId ? { staffId: selectedStaffId } : {}),
+  };
   const [raceA, raceB] = await Promise.all([
-    req("/api/bookings", { method: "POST", body: JSON.stringify({ serviceId: qaService.id, startDate: raceDate, timeSlot: slot, servicePinCode: "400001" }) }, cust2.cookie),
-    req("/api/bookings", { method: "POST", body: JSON.stringify({ serviceId: qaService.id, startDate: raceDate, timeSlot: slot, servicePinCode: "400001" }) }, cust3.cookie),
+    req("/api/bookings", { method: "POST", body: JSON.stringify(racePayload) }, cust2.cookie),
+    req("/api/bookings", { method: "POST", body: JSON.stringify(racePayload) }, cust3.cookie),
   ]);
   const statuses = [raceA.status, raceB.status].sort();
   record(
