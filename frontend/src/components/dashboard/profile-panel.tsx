@@ -419,7 +419,7 @@ export function ProfilePanel({ user }: { user: ProfileUser }) {
               <ShieldCheck className="h-5 w-5 text-primary" /> Provider Verification
             </CardTitle>
             <Badge variant={verStatus?.isVerifiedProvider ? "default" : "secondary"}>
-              {verStatus?.isVerifiedProvider ? "Verified Pro" : "Unverified"}
+              {verStatus?.isVerifiedProvider ? "Verified Provider" : "Unverified"}
             </Badge>
           </CardHeader>
           <CardContent className="space-y-4 max-w-2xl">

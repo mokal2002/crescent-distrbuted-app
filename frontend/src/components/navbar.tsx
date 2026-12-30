@@ -37,8 +37,6 @@ export interface NavUser {
 const navLinks = [
   { href: "/services", label: "Services" },
   { href: "/categories", label: "Categories" },
-  { href: "/providers", label: "Pros" },
-  { href: "/offers", label: "Requests" },
 ];
 
 export function Navbar({ user }: { user: NavUser | null }) {

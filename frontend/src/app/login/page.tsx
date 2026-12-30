@@ -181,7 +181,7 @@ export default function LoginPage() {
               <CardHeader>
                 <CardTitle className="text-2xl">Sign In</CardTitle>
                 <CardDescription>
-                  Access your bookings, messages, and marketplace dashboard
+                  Access your bookings, messages, and service dashboard
                 </CardDescription>
               </CardHeader>
               <CardContent>

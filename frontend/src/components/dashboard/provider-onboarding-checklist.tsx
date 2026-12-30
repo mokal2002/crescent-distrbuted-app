@@ -81,7 +81,7 @@ export function ProviderOnboardingChecklist({
           },
           {
             id: "staff",
-            label: "Add staff members (optional for solo pros)",
+            label: "Add staff members (optional for solo providers)",
             done: hasStaff,
             href: "/dashboard?tab=staff",
           },

@@ -13,10 +13,10 @@ export default async function TermsPage() {
         <h1 className="text-3xl font-bold tracking-tight">Terms &amp; Conditions</h1>
         <div className="space-y-4 text-sm text-muted-foreground leading-relaxed">
           <p>
-            Welcome to Crescent. By accessing or using our service marketplace platform, you
+            Welcome to Crescent. By accessing or using our service platform, you
             agree to comply with these Terms and Conditions.
           </p>
-          <h2 className="text-lg font-semibold text-foreground">1. Marketplace Role</h2>
+          <h2 className="text-lg font-semibold text-foreground">1. Platform Role</h2>
           <p>
             Crescent connects customers with independent service providers. Providers are
             responsible for the quality, safety, and fulfillment of their listed services.

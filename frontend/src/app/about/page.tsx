@@ -30,7 +30,7 @@ export default async function AboutPage() {
             },
             {
               icon: <Users className="h-6 w-6 text-primary" />,
-              title: "Built for Teams & Solo Pros",
+              title: "Built for Teams & Solo Providers",
               desc: "Providers can manage staff schedules, track commissions, and receive automated payouts.",
             },
             {

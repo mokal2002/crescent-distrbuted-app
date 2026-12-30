@@ -13,11 +13,11 @@ const archivo = Archivo({
 
 export const metadata: Metadata = {
   title: {
-    default: "Crescent — On-Demand Service Marketplace",
+    default: "Crescent — On-Demand Services",
     template: "%s | Crescent",
   },
   description:
-    "Smartest service marketplace connecting verified professionals with customers who need them. Book home, auto, electrical, plumbing, and personal services online.",
+    "Trusted service platform connecting verified providers with customers who need them. Book home, auto, electrical, plumbing, and personal services online.",
 };
 
 export default function RootLayout({

@@ -153,7 +153,7 @@ function SidebarContent({
       <div className="p-3 border-t border-border/80 space-y-1.5">
         <Button variant="outline" size="sm" asChild className="w-full justify-start gap-2">
           <Link href="/" onClick={onNavigate}>
-            <ExternalLink className="h-3.5 w-3.5" /> View Marketplace
+            <ExternalLink className="h-3.5 w-3.5" /> View Services
           </Link>
         </Button>
       </div>

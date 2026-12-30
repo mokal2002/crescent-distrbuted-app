@@ -152,7 +152,7 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
             )}
             <Button variant="outline" size="sm" asChild className="w-full justify-start gap-2">
               <Link href="/">
-                <ExternalLink className="h-3.5 w-3.5" /> View Marketplace
+                <ExternalLink className="h-3.5 w-3.5" /> View Services
               </Link>
             </Button>
           </div>
@@ -170,7 +170,7 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
                 {user.role === "PROVIDER"
                   ? "Crescent services, bookings, and wallet"
                   : isAdmin
-                  ? "Crescent marketplace platform"
+                  ? "Crescent services platform"
                   : "Crescent bookings, messages, and profile"}
               </p>
             </div>

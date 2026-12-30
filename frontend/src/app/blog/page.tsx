@@ -35,7 +35,7 @@ export default async function BlogIndexPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Crescent Journal</h1>
           <p className="text-muted-foreground mt-1">
-            Guides, home maintenance tips, and marketplace updates.
+            Guides, home maintenance tips, and service updates.
           </p>
         </div>
 
