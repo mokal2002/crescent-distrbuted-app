@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import Stripe from "stripe";
 import { PrismaClient } from "@prisma/client";
-import { StripeGateway } from "../../frontend/src/lib/payments/gateways/stripe-gateway";
-import { RazorpayGateway } from "../../frontend/src/lib/payments/gateways/razorpay-gateway";
-import { SandboxGateway } from "../../frontend/src/lib/payments/gateways/sandbox-gateway";
-import { PaymentService } from "../../frontend/src/lib/payments/payment-service";
+import { StripeGateway } from "../api/src/payments/gateways/stripe.gateway";
+import { RazorpayGateway } from "../api/src/payments/gateways/razorpay.gateway";
+import { SandboxGateway } from "../api/src/payments/gateways/sandbox.gateway";
+import { PaymentsService } from "../api/src/payments/payments.service";
 
 const prisma = new PrismaClient();
+const PaymentService = new PaymentsService(prisma as never);
 const BASE = process.env.QA_BASE_URL || process.env.BASE_URL || "http://localhost:3000";
 
 async function login(email: string, password = (process.env.QA_SEED_PASSWORD || (() => { const m = fs.existsSync(".env") ? fs.readFileSync(".env", "utf8").match(/^QA_SEED_PASSWORD="?([^"\r\n]+)"?/m) : null; return m ? m[1] : ""; })())) {

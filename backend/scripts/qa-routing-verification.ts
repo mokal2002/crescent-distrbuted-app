@@ -114,6 +114,20 @@ async function main() {
   );
   console.log("[PASS] Phase 4-6 endpoints & webhooks (/api/payments/*, /api/payouts, /api/refunds/request) -> NestJS via Nginx");
 
+  // 4b. Phase 7 admin endpoints through Nginx reach NestJS (unauthenticated -> 401)
+  for (const adminPath of [
+    "/api/admin/overview",
+    "/api/admin/finance",
+    "/api/admin/refunds",
+    "/api/admin/reports",
+    "/api/admin/settings",
+    "/api/admin/system",
+  ]) {
+    const res = await fetch(`${BASE}${adminPath}`);
+    assert.equal(res.status, 401, `Expected 401 from ${adminPath} via Nginx, got ${res.status}`);
+  }
+  console.log("[PASS] Phase 7 admin endpoints (/api/admin/{overview,finance,refunds,reports,settings,system}) -> 401 via Nginx");
+
   // 5. Frontend SSR page served by Next.js through Nginx
   const homeRes = await fetch(`${BASE}/`);
   assert.equal(homeRes.status, 200, `Expected 200 from Next.js SSR / via Nginx, got ${homeRes.status}`);
@@ -130,52 +144,28 @@ async function main() {
   assert.equal(healthJson.database, "connected");
   console.log(`[PASS] GET ${BASE}/api/health -> 200 (service=${healthJson.service}, database=${healthJson.database})`);
 
-  // 7. Static boundary assertions (Phases 2-5): deleted Next.js routes, deleted libs & prohibited logic
+  // 7. Static boundary assertions (Phases 2-7): zero Next.js API routes & zero admin/payment/scheduling backend libs
   const repoRoot = path.resolve(process.cwd());
-  const removedPaths = [
-    "frontend/src/app/api/admin/system/revalidate/route.ts",
-    "frontend/src/app/api/health/route.ts",
-    "frontend/src/app/api/auth/register/route.ts",
-    "frontend/src/app/api/auth/login/route.ts",
-    "frontend/src/app/api/auth/logout/route.ts",
-    "frontend/src/app/api/auth/me/route.ts",
-    "frontend/src/app/api/auth/change-password/route.ts",
-    "frontend/src/app/api/auth/forgot-password/route.ts",
-    "frontend/src/app/api/auth/sessions/route.ts",
-    "frontend/src/app/api/addresses/route.ts",
-    "frontend/src/app/api/addresses/[id]/route.ts",
-    "frontend/src/app/api/account/deletion-request/route.ts",
-    "frontend/src/app/api/favorites/route.ts",
-    "frontend/src/app/api/contact/route.ts",
-    "frontend/src/app/api/newsletter/route.ts",
-    "frontend/src/app/api/categories/route.ts",
-    "frontend/src/app/api/services/route.ts",
-    "frontend/src/app/api/services/[id]/route.ts",
-    "frontend/src/app/api/services/[id]/availability/route.ts",
-    "frontend/src/app/api/offers/route.ts",
-    "frontend/src/app/api/provider/availability/route.ts",
-    "frontend/src/app/api/provider/entitlements/route.ts",
-    "frontend/src/app/api/provider/verification/route.ts",
-    "frontend/src/app/api/staff/route.ts",
-    "frontend/src/app/api/bookings/route.ts",
-    "frontend/src/app/api/bookings/[id]/route.ts",
-    "frontend/src/app/api/notifications/route.ts",
-    "frontend/src/app/api/messages/route.ts",
-    "frontend/src/app/api/reviews/route.ts",
-    "frontend/src/app/api/reviews/[id]/route.ts",
-    "frontend/src/app/api/upload/route.ts",
-    "frontend/src/app/api/uploads/[...path]/route.ts",
-    "frontend/src/app/api/payments/checkout/route.ts",
-    "frontend/src/app/api/payments/status/route.ts",
-    "frontend/src/app/api/payments/verify/route.ts",
-    "frontend/src/app/api/payments/webhook/route.ts",
-    "frontend/src/app/api/payments/webhook/[gateway]/route.ts",
-    "frontend/src/app/api/refunds/request/route.ts",
-    "frontend/src/app/api/payouts/route.ts",
+  const apiDir = path.join(repoRoot, "frontend", "src", "app", "api");
+  const remainingApiRoutes = walkTsFiles(apiDir).filter((f) => path.basename(f) === "route.ts");
+  assert.equal(
+    remainingApiRoutes.length,
+    0,
+    `Expected 0 route.ts files in frontend/src/app/api, found: ${remainingApiRoutes.join(", ")}`
+  );
+
+  const removedLibs = [
+    "frontend/src/lib/admin.ts",
+    "frontend/src/lib/entitlements.ts",
+    "frontend/src/lib/scheduling.ts",
     "frontend/src/lib/storage.ts",
+    "frontend/src/lib/payments/payment-service.ts",
+    "frontend/src/lib/payments/registry.ts",
+    "frontend/src/lib/payments/types.ts",
+    "frontend/src/lib/payments/gateways",
   ];
-  for (const rel of removedPaths) {
-    assert.equal(fs.existsSync(path.join(repoRoot, rel)), false, `Legacy file must not exist: ${rel}`);
+  for (const rel of removedLibs) {
+    assert.equal(fs.existsSync(path.join(repoRoot, rel)), false, `Legacy backend lib must not exist: ${rel}`);
   }
 
   const frontendSrc = path.join(repoRoot, "frontend", "src");
@@ -183,24 +173,23 @@ async function main() {
     const rel = path.relative(repoRoot, filePath).replace(/\\/g, "/");
     const contents = fs.readFileSync(filePath, "utf8");
     assert.equal(
-      /\b(buildAddressSnapshot|normalizePinCodes|getEffectiveServicePinCodes|isServiceAvailableInPinCode|validateSchedulingRules|getExistingBookingWindow|saveUploadedFile)\b/.test(
+      /\b(buildAddressSnapshot|normalizePinCodes|getEffectiveServicePinCodes|isServiceAvailableInPinCode|validateSchedulingRules|getExistingBookingWindow|saveUploadedFile|requireAdmin|requireSuperAdmin|logAdminAction|roundMoney)\b/.test(
         contents
       ),
       false,
       `Frontend must not retain removed backend domain logic: ${rel}`
     );
-    if (rel.startsWith("frontend/src/app/api/") || rel.startsWith("frontend/src/lib/")) continue;
-    assert.equal(/@\/lib\/(auth|entitlements|storage|scheduling)/.test(contents), false, `Presentation/SSR file must not import backend lib: ${rel}`);
+    if (rel.startsWith("frontend/src/lib/")) continue;
+    assert.equal(/@\/lib\/(auth|admin|entitlements|storage|scheduling)/.test(contents), false, `Presentation/SSR file must not import backend lib: ${rel}`);
     assert.equal(
       /@\/lib\/payments\/(payment-service|registry|types|gateways)/.test(contents),
       false,
       `Presentation/SSR file must not import backend payment module: ${rel}`
     );
-    assert.equal(/\broundMoney\b/.test(contents), false, `Presentation/SSR file must not use roundMoney: ${rel}`);
   }
-  console.log("[PASS] Static Phase 6 checks: 7 financial routes removed & 0 backend payment/roundMoney logic in UI/SSR");
+  console.log("[PASS] Static Phase 7 checks: 0 Next.js route.ts files remain & 0 backend admin/payment/scheduling libs in frontend");
 
-  console.log("ROUTING VERIFICATION PASSED: Phases 1-5 routes reach NestJS through Nginx.");
+  console.log("ROUTING VERIFICATION PASSED: All API routes reach NestJS through Nginx.");
 }
 
 main().catch((err) => {
