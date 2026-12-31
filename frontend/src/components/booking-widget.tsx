@@ -34,7 +34,6 @@ export function BookingWidget({
   priceType,
   instantBooking,
   durationMinutes,
-  staffMembers,
   effectivePinCodes = [],
   isLoggedIn,
 }: {
@@ -44,7 +43,6 @@ export function BookingWidget({
   priceType: string;
   instantBooking: boolean;
   durationMinutes: number;
-  staffMembers: { id: string; name: string; role: string | null }[];
   effectivePinCodes?: string[];
   isLoggedIn: boolean;
 }) {
@@ -55,7 +53,6 @@ export function BookingWidget({
     return tomorrow.toISOString().split("T")[0];
   });
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[0]);
-  const [staffId, setStaffId] = useState("");
   const [serviceAddress, setServiceAddress] = useState("");
   const [servicePinCode, setServicePinCode] = useState("");
   const [savedAddresses, setSavedAddresses] = useState<SavedAddressItem[]>([]);
@@ -78,9 +75,6 @@ export function BookingWidget({
       reason?: string;
     }[]
   >(() => TIME_SLOTS.map((s) => ({ timeSlot: s, available: true })));
-  const [eligibleStaff, setEligibleStaff] = useState<{ id: string; name: string; role: string | null; onLeave: boolean }[]>(
-    () => staffMembers.map((s) => ({ ...s, onLeave: false }))
-  );
 
   const effectiveDuration = priceType === "HOURLY" ? bookedHours * 60 : durationMinutes;
   const displayTotal = priceType === "HOURLY" ? price * bookedHours : price;
@@ -131,7 +125,6 @@ export function BookingWidget({
         date,
         durationMinutes: String(effectiveDuration),
       });
-      if (staffId) sp.set("staffId", staffId);
       fetch(`/api/services/${serviceId}/availability?${sp.toString()}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -147,9 +140,6 @@ export function BookingWidget({
               setTimeSlot(firstAvailable.timeSlot);
             }
           }
-          if (Array.isArray(d.eligibleStaff)) {
-            setEligibleStaff(d.eligibleStaff);
-          }
         })
         .finally(() => {
           if (active) setAvailLoading(false);
@@ -159,7 +149,7 @@ export function BookingWidget({
       active = false;
       clearTimeout(t);
     };
-  }, [serviceId, date, effectiveDuration, staffId, availRefreshKey]);
+  }, [serviceId, date, effectiveDuration, availRefreshKey]);
 
   const isRemote = deliveryType === "REMOTE";
   const trimmedPin = servicePinCode.trim();
@@ -187,7 +177,6 @@ export function BookingWidget({
           startDate: date,
           timeSlot,
           ...(priceType === "HOURLY" ? { bookedHours } : {}),
-          staffId: staffId || undefined,
           ...(!isRemote && !useManualAddress && selectedAddressId
             ? { savedAddressId: selectedAddressId }
             : {}),
@@ -331,25 +320,6 @@ export function BookingWidget({
                 {[1, 2, 3, 4, 5, 6, 8].map((h) => (
                   <option key={h} value={h}>
                     {h} {h === 1 ? "hour" : "hours"} ({formatCurrency(price * h)})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {eligibleStaff.length > 0 && (
-            <div className="space-y-1.5">
-              <Label htmlFor="staff-select">Preferred Staff (Optional)</Label>
-              <select
-                id="staff-select"
-                value={staffId}
-                onChange={(e) => setStaffId(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="">Any available professional</option>
-                {eligibleStaff.map((s) => (
-                  <option key={s.id} value={s.id} disabled={s.onLeave}>
-                    {s.name} {s.role ? `(${s.role})` : ""} {s.onLeave ? "— On Leave" : ""}
                   </option>
                 ))}
               </select>

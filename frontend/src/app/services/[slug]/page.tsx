@@ -310,7 +310,6 @@ export default async function ServiceDetailPage({
               priceType={service.priceType}
               instantBooking={service.instantBooking}
               durationMinutes={service.durationMinutes}
-              staffMembers={service.provider.staffMembers}
               effectivePinCodes={service.effectivePinCodes ?? []}
               isLoggedIn={Boolean(user)}
             />

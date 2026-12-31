@@ -115,73 +115,105 @@ async function main() {
   );
   record("Security/IDOR", "Provider 2 cannot modify Provider 1 service", idorSvc.status === 403 || idorSvc.status === 404, `HTTP ${idorSvc.status}`);
 
-  // 5. Concurrency: Simultaneous booking on same slot (find a verified-available slot first)
-  let raceDate = null;
-  let slot = null;
-  let selectedStaffId = undefined;
-  for (let offset = 2; offset <= 28 && !slot; offset += 1) {
-    const d = new Date(Date.now() + offset * 86_400_000);
-    if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
-    const candidateDate = d.toISOString().slice(0, 10);
-    const availRes = await req(`/api/services/${qaService.id}/availability?date=${candidateDate}`);
-    if (availRes.status === 200 && !availRes.json?.isHoliday && Array.isArray(availRes.json?.slots)) {
-      const eligible = Array.isArray(availRes.json?.eligibleStaff)
-        ? availRes.json.eligibleStaff.find((s) => s && !s.onLeave && s.id)
-        : null;
-      if (eligible?.id) {
-        const staffAvailRes = await req(
-          `/api/services/${qaService.id}/availability?date=${candidateDate}&staffId=${encodeURIComponent(eligible.id)}`
+  // 5. Concurrency: Simultaneous booking on same slot (pick a slot with manageable capacity <= 6 so rate limits aren't tripped)
+  const allPinSvcs = await req("/api/services?pinCode=400001");
+  const candidateServices = [
+    qaService,
+    ...(allPinSvcs.json?.services || []).filter((s) => s && s.id !== qaService.id),
+  ];
+  let raceService = qaService;
+  let raceDate = "";
+  let slot = "";
+  let slotCap = 1;
+  for (const candSvc of candidateServices) {
+    if (!candSvc?.id) continue;
+    for (let offset = 2; offset <= 28 && !slot; offset += 1) {
+      const d = new Date(Date.now() + offset * 86_400_000);
+      if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
+      const candidateDate = d.toISOString().slice(0, 10);
+      const availRes = await req(`/api/services/${candSvc.id}/availability?date=${candidateDate}`);
+      if (availRes.status === 200 && !availRes.json?.isHoliday && Array.isArray(availRes.json?.slots)) {
+        const openSlot = availRes.json.slots.find(
+          (s) => s && s.available && s.timeSlot && (s.availableCapacity === undefined || s.availableCapacity <= 6)
         );
-        if (staffAvailRes.status === 200 && !staffAvailRes.json?.isHoliday && Array.isArray(staffAvailRes.json?.slots)) {
-          const openSlot = staffAvailRes.json.slots.find((s) => s && s.available && s.timeSlot);
-          if (openSlot?.timeSlot) {
-            raceDate = candidateDate;
-            slot = openSlot.timeSlot;
-            selectedStaffId = eligible.id;
-          }
-        }
-      } else {
-        const openSlot = availRes.json.slots.find((s) => s && s.available && s.timeSlot);
         if (openSlot?.timeSlot) {
+          raceService = candSvc;
           raceDate = candidateDate;
           slot = openSlot.timeSlot;
+          slotCap =
+            typeof openSlot.availableCapacity === "number" && openSlot.availableCapacity > 0
+              ? openSlot.availableCapacity
+              : 1;
         }
       }
     }
+    if (slot) break;
   }
   if (!raceDate || !slot) {
     throw new Error("Could not find an available slot for simultaneous booking test");
   }
 
+  // Verify customer-supplied staffId is rejected (400)
+  const rejectedStaffReq = await req(
+    "/api/bookings",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        serviceId: raceService.id,
+        startDate: raceDate,
+        timeSlot: slot,
+        servicePinCode: "400001",
+        staffId: "forged-staff-id",
+      }),
+    },
+    cust2.cookie
+  );
+  record(
+    "Security/Booking",
+    "Customer booking rejects customer-supplied staffId -> 400",
+    rejectedStaffReq.status === 400,
+    `HTTP ${rejectedStaffReq.status}`
+  );
+
   const racePayload = {
-    serviceId: qaService.id,
+    serviceId: raceService.id,
     startDate: raceDate,
     timeSlot: slot,
     servicePinCode: "400001",
-    ...(selectedStaffId ? { staffId: selectedStaffId } : {}),
   };
-  const [raceA, raceB] = await Promise.all([
-    req("/api/bookings", { method: "POST", body: JSON.stringify(racePayload) }, cust2.cookie),
-    req("/api/bookings", { method: "POST", body: JSON.stringify(racePayload) }, cust3.cookie),
-  ]);
-  const statuses = [raceA.status, raceB.status].sort();
+  const raceEntries = Array.from({ length: slotCap + 1 }, (_, idx) => ({
+    idx,
+    cookie: idx % 2 === 0 ? cust2.cookie : cust3.cookie,
+  }));
+  const raceResponses = await Promise.all(
+    raceEntries.map((entry) =>
+      req("/api/bookings", { method: "POST", body: JSON.stringify(racePayload) }, entry.cookie).then((res) => ({
+        ...res,
+        cookie: entry.cookie,
+      }))
+    )
+  );
+  const statuses = raceResponses.map((r) => r.status).sort();
+  const createdCount = statuses.filter((s) => s === 201).length;
+  const conflictCount = statuses.filter((s) => s === 409).length;
   record(
     "Concurrency",
-    "Simultaneous same-slot booking: 1 created (201), 1 conflict (409)",
-    statuses[0] === 201 && statuses[1] === 409,
-    `Statuses: ${statuses.join(", ")} (${raceDate} ${slot})`
+    "Simultaneous same-slot booking: capacity filled (201) & overflow rejected (409)",
+    createdCount === slotCap && conflictCount === 1,
+    `Statuses: ${statuses.join(", ")} (${raceService.slug} @ ${raceDate} ${slot})`
   );
 
-  const createdRaceBookings = [raceA, raceB]
+  const createdRaceBookings = raceResponses
     .filter((r) => r.status === 201 && r.json?.booking?.id)
     .map((r, idx) => ({
       id: r.json.booking.id,
-      cookie: r === raceA ? cust2.cookie : cust3.cookie,
+      cookie: r.cookie,
       idx,
     }));
-  const raceWinnerBooking = raceA.status === 201 ? raceA.json.booking : raceB.status === 201 ? raceB.json.booking : null;
-  const raceWinnerCookie = raceA.status === 201 ? cust2.cookie : cust3.cookie;
-  const raceLoserCookie = raceA.status === 201 ? cust3.cookie : cust2.cookie;
+  const winnerEntry = raceResponses.find((r) => r.status === 201 && r.json?.booking?.id);
+  const raceWinnerBooking = winnerEntry?.json?.booking || null;
+  const raceWinnerCookie = winnerEntry?.cookie || cust2.cookie;
+  const raceLoserCookie = raceWinnerCookie === cust2.cookie ? cust3.cookie : cust2.cookie;
 
   try {
     if (!raceWinnerBooking?.id) {

@@ -37,6 +37,7 @@ describeIfDb("Phase 4E Solo-Provider Booking Concurrency (Model C) — Real Post
   let otherProviderService = "";
 
   let staffedProviderId = "";
+  let staffedProvCookie = "";
   let staffedServiceA = "";
   let staffedServiceB = "";
   let staff1Id = "";
@@ -227,6 +228,7 @@ describeIfDb("Phase 4E Solo-Provider Booking Concurrency (Model C) — Real Post
     };
     cust1Cookie = await login(c1.email);
     cust2Cookie = await login(c2.email);
+    staffedProvCookie = await login(staffed.email);
   });
 
   afterAll(async () => {
@@ -338,7 +340,6 @@ describeIfDb("Phase 4E Solo-Provider Booking Concurrency (Model C) — Real Post
         .set("Cookie", cust1Cookie)
         .send({
           serviceId: staffedServiceA,
-          staffId: staff1Id,
           startDate: date,
           timeSlot: "11:00 AM",
           serviceAddress: "123 Test St",
@@ -349,7 +350,6 @@ describeIfDb("Phase 4E Solo-Provider Booking Concurrency (Model C) — Real Post
         .set("Cookie", cust2Cookie)
         .send({
           serviceId: staffedServiceB,
-          staffId: staff2Id,
           startDate: date,
           timeSlot: "11:00 AM",
           serviceAddress: "456 Test St",
@@ -357,15 +357,28 @@ describeIfDb("Phase 4E Solo-Provider Booking Concurrency (Model C) — Real Post
     ]);
     expect([p1.status, p2.status]).toEqual([201, 201]);
 
+    // Provider assigns different staff to the two parallel bookings
+    await request(app.getHttpServer())
+      .patch(`/api/v1/bookings/${p1.body.booking.id}`)
+      .set("Origin", ORIGIN)
+      .set("Cookie", staffedProvCookie)
+      .send({ staffId: staff1Id })
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/bookings/${p2.body.booking.id}`)
+      .set("Origin", ORIGIN)
+      .set("Cookie", staffedProvCookie)
+      .send({ staffId: staff2Id })
+      .expect(200);
+
     // Same staff cannot be double-booked at 02:00 PM
-    const [s1, s2] = await Promise.all([
+    const [b2a, b2b] = await Promise.all([
       request(app.getHttpServer())
         .post("/api/v1/bookings")
         .set("Origin", ORIGIN)
         .set("Cookie", cust1Cookie)
         .send({
           serviceId: staffedServiceA,
-          staffId: staff1Id,
           startDate: date,
           timeSlot: "02:00 PM",
           serviceAddress: "123 Test St",
@@ -376,13 +389,26 @@ describeIfDb("Phase 4E Solo-Provider Booking Concurrency (Model C) — Real Post
         .set("Cookie", cust2Cookie)
         .send({
           serviceId: staffedServiceB,
-          staffId: staff1Id,
           startDate: date,
           timeSlot: "02:00 PM",
           serviceAddress: "456 Test St",
         }),
     ]);
-    expect([s1.status, s2.status].sort((a, b) => a - b)).toEqual([201, 409]);
+    expect([b2a.status, b2b.status]).toEqual([201, 201]);
+
+    const [s1, s2] = await Promise.all([
+      request(app.getHttpServer())
+        .patch(`/api/v1/bookings/${b2a.body.booking.id}`)
+        .set("Origin", ORIGIN)
+        .set("Cookie", staffedProvCookie)
+        .send({ staffId: staff1Id }),
+      request(app.getHttpServer())
+        .patch(`/api/v1/bookings/${b2b.body.booking.id}`)
+        .set("Origin", ORIGIN)
+        .set("Cookie", staffedProvCookie)
+        .send({ staffId: staff1Id }),
+    ]);
+    expect([s1.status, s2.status].sort((a, b) => a - b)).toEqual([200, 409]);
 
     // Deactivate all active staff on staffedProviderId -> now behaves as solo provider
     await prisma.staffMember.updateMany({

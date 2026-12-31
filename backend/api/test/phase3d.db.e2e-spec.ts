@@ -518,33 +518,70 @@ describeIfDb("Phase 3D Bookings — Real PostgreSQL (e2e)", () => {
       .expect(409);
     const winnerBookingId = r1.body.booking.id as string;
 
-    // 2. Concurrent same-staff booking attempts -> [201, 409]
+    // 2. Customer booking creation rejects customer-supplied staff selection fields (400)
     const staffRaceDate = futureDateStr(21);
+    for (const prohibitedPayload of [
+      { staffId: staff1Id },
+      { assignedStaffId: staff1Id },
+      { employeeId: staff1Id },
+      { engineerId: staff1Id },
+    ]) {
+      const rejRes = await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Cookie", s2Cookie)
+        .set("Origin", ORIGIN)
+        .send({
+          serviceId: svc1.id,
+          startDate: staffRaceDate,
+          timeSlot: "10:30 AM",
+          servicePinCode: "400001",
+          ...prohibitedPayload,
+        })
+        .expect(400);
+      expect(rejRes.body.error).toContain("Customers cannot select a staff member");
+    }
+
+    // 2b. Customer creates booking without staffId (staffId remains null), and provider cannot double-assign same staff concurrently
+    const cb1 = await request(app.getHttpServer())
+      .post("/api/v1/bookings")
+      .set("Cookie", s2Cookie)
+      .set("Origin", ORIGIN)
+      .send({
+        serviceId: svc1.id,
+        startDate: staffRaceDate,
+        timeSlot: "10:30 AM",
+        servicePinCode: "400001",
+      })
+      .expect(201);
+    expect(cb1.body.booking.staffId).toBeNull();
+    expect(cb1.body.booking.staffAssignmentStatus).toBe("NONE");
+
+    const cb2 = await request(app.getHttpServer())
+      .post("/api/v1/bookings")
+      .set("Cookie", s2Cookie)
+      .set("Origin", ORIGIN)
+      .send({
+        serviceId: svc1.id,
+        startDate: staffRaceDate,
+        timeSlot: "10:30 AM",
+        servicePinCode: "400001",
+      })
+      .expect(201);
+    expect(cb2.body.booking.staffId).toBeNull();
+
     const [sr1, sr2] = await Promise.all([
       request(app.getHttpServer())
-        .post("/api/v1/bookings")
-        .set("Cookie", cust.cookie)
+        .patch(`/api/v1/bookings/${cb1.body.booking.id}`)
+        .set("Cookie", provA.cookie)
         .set("Origin", ORIGIN)
-        .send({
-          serviceId: svc1.id,
-          staffId: staff1Id,
-          startDate: staffRaceDate,
-          timeSlot: "10:30 AM",
-          servicePinCode: "400001",
-        }),
+        .send({ staffId: staff1Id }),
       request(app.getHttpServer())
-        .post("/api/v1/bookings")
-        .set("Cookie", cust.cookie)
+        .patch(`/api/v1/bookings/${cb2.body.booking.id}`)
+        .set("Cookie", provA.cookie)
         .set("Origin", ORIGIN)
-        .send({
-          serviceId: svc1.id,
-          staffId: staff1Id,
-          startDate: staffRaceDate,
-          timeSlot: "10:30 AM",
-          servicePinCode: "400001",
-        }),
+        .send({ staffId: staff1Id }),
     ]);
-    expect([sr1.status, sr2.status].sort((a, b) => a - b)).toEqual([201, 409]);
+    expect([sr1.status, sr2.status].sort((a, b) => a - b)).toEqual([200, 409]);
 
     // 3. Offer winnerBookingId to team -> staff sees masked contact -> concurrent ACCEPT -> [200, 409]
     await request(app.getHttpServer())

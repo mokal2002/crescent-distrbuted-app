@@ -295,6 +295,28 @@ export class BookingsService {
       throw new AuthApiException("Too many booking requests", 429);
     }
 
+    const rawBody =
+      body && typeof body === "object"
+        ? (body as Record<string, unknown>)
+        : {};
+    const prohibitedStaffFields = [
+      "staffId",
+      "assignedStaffId",
+      "employeeId",
+      "engineerId",
+      "technicianId",
+      "staffMemberId",
+    ];
+    for (const field of prohibitedStaffFields) {
+      const val = rawBody[field];
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        throw new AuthApiException(
+          "Customers cannot select a staff member during booking. Staff assignment is managed by the provider.",
+          400
+        );
+      }
+    }
+
     const parsed = bookingCreateSchema.safeParse(body);
     if (!parsed.success) {
       throw new AuthApiException(
@@ -308,7 +330,6 @@ export class BookingsService {
       startDate,
       timeSlot,
       bookedHours,
-      staffId,
       savedAddressId,
       serviceAddress,
       servicePinCode,
@@ -318,10 +339,6 @@ export class BookingsService {
       serviceLongitude,
     } = parsed.data;
 
-    const rawBody =
-      body && typeof body === "object"
-        ? (body as Record<string, unknown>)
-        : {};
     const requestedDeliveryType =
       typeof rawBody.deliveryType === "string"
         ? rawBody.deliveryType.trim().toUpperCase()
@@ -441,55 +458,6 @@ export class BookingsService {
       }
     }
 
-    let assignedStaffUserId: string | null = null;
-    let selectedStaff: {
-      id: string;
-      userId: string | null;
-      workingHours: unknown;
-      leaveDates: string[];
-      serviceIds: string[];
-    } | null = null;
-    if (staffId) {
-      const staffMember = await this.prisma.staffMember.findUnique({
-        where: { id: staffId },
-        select: {
-          id: true,
-          providerId: true,
-          isActive: true,
-          userId: true,
-          workingHours: true,
-          leaveDates: true,
-          serviceIds: true,
-          user: { select: { isActive: true } },
-          approvedSkills: { select: { skillId: true } },
-        },
-      });
-      if (!staffMember) {
-        throw new AuthApiException(
-          "Selected staff member is not active or does not belong to this provider.",
-          400
-        );
-      }
-      const elig = checkStaffServiceEligibility({
-        staffProviderId: staffMember.providerId,
-        serviceProviderId: service.providerId,
-        staffIsActive: staffMember.isActive,
-        staffUserIsActive: staffMember.user?.isActive ?? true,
-        staffServiceIds: staffMember.serviceIds,
-        staffApprovedSkillIds: staffMember.approvedSkills.map((s) => s.skillId),
-        serviceId: service.id,
-        serviceRequiredSkillIds: service.requiredSkills.map((r) => r.skillId),
-      });
-      if (!elig.eligible) {
-        throw new AuthApiException(
-          elig.reason || "Selected staff member is not eligible for this service.",
-          400
-        );
-      }
-      assignedStaffUserId = staffMember.userId;
-      selectedStaff = staffMember;
-    }
-
     const parsedDate = new Date(startDate);
     if (Number.isNaN(parsedDate.getTime())) {
       throw new AuthApiException("Invalid booking date", 400);
@@ -522,7 +490,7 @@ export class BookingsService {
       dateKey,
       service: { id: service.id, openingHours: service.openingHours },
       provider: service.provider,
-      staff: selectedStaff,
+      staff: null,
     });
     if (!scheduleCheck.ok) {
       throw new AuthApiException(scheduleCheck.error, scheduleCheck.status);
@@ -568,7 +536,6 @@ export class BookingsService {
         });
 
         const lockStaffIds = qualifiedStaff.map((s) => s.id);
-        if (staffId) lockStaffIds.push(staffId);
 
         await acquireCapacityLocksInTx(tx, {
           providerId: service.providerId,
@@ -598,10 +565,6 @@ export class BookingsService {
           },
         });
 
-        const txSelectedStaff = staffId
-          ? providerStaff.find((s) => s.id === staffId) || null
-          : null;
-
         const cap = await evaluateSlotCapacityWithTravel({
           startAt,
           endAt,
@@ -620,7 +583,7 @@ export class BookingsService {
           totalActiveStaffCount,
           qualifiedStaff,
           dayBookings: providerDayBookings,
-          selectedStaff: txSelectedStaff,
+          selectedStaff: null,
           proposedCoords:
             effectiveLat !== null && effectiveLon !== null
               ? { lat: effectiveLat, lon: effectiveLon }
@@ -629,18 +592,15 @@ export class BookingsService {
 
         if (cap.availableCapacity <= 0) {
           throw new AuthApiException(
-            staffId
-              ? "Selected staff member is already booked for an overlapping time."
-              : cap.unavailableReason ||
-                  "This time slot is already booked. Please choose another time.",
+            cap.unavailableReason ||
+              "This time slot is already booked. Please choose another time.",
             409
           );
         }
 
-        const reservedStaffId =
-          staffId || cap.isSoloProvider
-            ? null
-            : (cap.freeEligibleStaff[0]?.id ?? null);
+        const reservedStaffId = cap.isSoloProvider
+          ? null
+          : (cap.freeEligibleStaff[0]?.id ?? null);
 
         const createdBooking = await tx.booking.create({
           data: {
@@ -648,9 +608,9 @@ export class BookingsService {
             serviceId: service.id,
             customerId: user.id,
             providerId: service.providerId,
-            staffId: staffId || null,
+            staffId: null,
             capacityReservedStaffId: reservedStaffId,
-            staffAssignmentStatus: staffId ? "PENDING" : "NONE",
+            staffAssignmentStatus: "NONE",
             serviceAddress: effectiveAddress,
             servicePinCode: effectivePinCode,
             savedAddressId: effectiveSavedAddressId,
@@ -706,19 +666,6 @@ export class BookingsService {
             metadata: { bookingId: createdBooking.id, bookingNumber },
           },
         ];
-
-        if (assignedStaffUserId) {
-          events.push({
-            idempotencyKey: `booking:created:${createdBooking.id}:staff:${assignedStaffUserId}`,
-            eventType: "STAFF_ASSIGNED",
-            recipientId: assignedStaffUserId,
-            title: "New Job Assigned",
-            body: `You were assigned booking ${bookingNumber} (${service.title}) on ${parsedDate.toDateString()} at ${timeSlot}.`,
-            notificationType: "BOOKING",
-            link: "/dashboard?tab=bookings",
-            metadata: { bookingId: createdBooking.id, bookingNumber },
-          });
-        }
 
         await enqueueOutboxEvents(tx, events);
         return {

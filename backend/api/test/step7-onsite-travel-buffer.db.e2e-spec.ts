@@ -306,19 +306,26 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
     const date = futureDateStr(10);
 
     // Book regStaffId on onsiteSvc1 at 09:00 AM - 10:00 AM
+    const b0900 = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie1)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "09:00 AM",
+          serviceAddress: "Loc A",
+          servicePinCode: "400001",
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${b0900.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie1)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "09:00 AM",
-        staffId: regStaffId,
-        serviceAddress: "Loc A",
-        servicePinCode: "400001",
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: regStaffId })
+      .expect(200);
 
     // At 10:30 AM (only 30 min gap < 45 min fixed buffer):
     // regStaffId is blocked by travel, freeStaffId is available -> capacity = 1 (not 2!)
@@ -328,21 +335,6 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
     const slot1030 = avail.body.slots.find((s: any) => s.timeSlot === "10:30 AM");
     expect(slot1030.available).toBe(true);
     expect(slot1030.availableCapacity).toBe(1);
-
-    // Explicit booking for regStaffId at 10:30 AM (different service onsiteSvc2Id) -> 409!
-    await request(app.getHttpServer())
-      .post("/api/v1/bookings")
-      .set("Origin", ORIGIN)
-      .set("Cookie", custCookie1)
-      .send({
-        serviceId: onsiteSvc2Id,
-        startDate: date,
-        timeSlot: "10:30 AM",
-        staffId: regStaffId,
-        serviceAddress: "Loc B",
-        servicePinCode: "400001",
-      })
-      .expect(409);
 
     // Unassigned booking at 10:30 AM reserves freeStaffId (freelancer) -> succeeds!
     const bFree = (
@@ -377,47 +369,68 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
       .expect(200);
 
     // Freelancer follows identical travel rules: freeStaffId (10:30-11:30) blocked at 12:00 PM (30m < 45m)
+    const b1200 = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie2)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "12:00 PM",
+          serviceAddress: "Loc C",
+          servicePinCode: "400001",
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${b1200.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie2)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "12:00 PM",
-        staffId: freeStaffId,
-        serviceAddress: "Loc C",
-        servicePinCode: "400001",
-      })
+      .set("Cookie", provACookie)
+      .send({ staffId: freeStaffId })
       .expect(409);
 
-    // Previous direction check: regStaffId is booked at 10:30 (none) — test booking BEFORE 09:00 AM?
-    // Book freeStaffId at 03:30 PM - 04:30 PM, then try 02:00 PM - 03:00 PM (30m gap < 45m) -> 409!
+    // Book freeStaffId at 03:30 PM - 04:30 PM, then try assigning freeStaffId at 02:00 PM - 03:00 PM (30m gap < 45m) -> 409!
+    const b1530 = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie2)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "03:30 PM",
+          serviceAddress: "Loc C",
+          servicePinCode: "400001",
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${b1530.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie2)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "03:30 PM",
-        staffId: freeStaffId,
-        serviceAddress: "Loc C",
-        servicePinCode: "400001",
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: freeStaffId })
+      .expect(200);
+
+    const b1400 = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie2)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "02:00 PM",
+          serviceAddress: "Loc A",
+          servicePinCode: "400001",
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${b1400.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie2)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "02:00 PM",
-        staffId: freeStaffId,
-        serviceAddress: "Loc A",
-        servicePinCode: "400001",
-      })
+      .set("Cookie", provACookie)
+      .send({ staffId: freeStaffId })
       .expect(409);
   });
 
@@ -454,57 +467,78 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
     const date = futureDateStr(12);
 
     // Book regStaffId at 09:00 AM - 10:00 AM at LOC_A
+    const d0900a = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie1)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "09:00 AM",
+          serviceAddress: "Loc A",
+          servicePinCode: "400001",
+          serviceLatitude: LOC_A.lat,
+          serviceLongitude: LOC_A.lon,
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${d0900a.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie1)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "09:00 AM",
-        staffId: regStaffId,
-        serviceAddress: "Loc A",
-        servicePinCode: "400001",
-        serviceLatitude: LOC_A.lat,
-        serviceLongitude: LOC_A.lon,
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: regStaffId })
+      .expect(200);
 
-    // 10:30 AM at LOC_B needs 10 + 15 = 25 min <= 30 min gap -> 201!
+    // 10:30 AM at LOC_B needs 10 + 15 = 25 min <= 30 min gap -> 200 on assignment!
+    const d1030reg = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie1)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "10:30 AM",
+          serviceAddress: "Loc B",
+          servicePinCode: "400001",
+          serviceLatitude: LOC_B.lat,
+          serviceLongitude: LOC_B.lon,
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${d1030reg.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie1)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "10:30 AM",
-        staffId: regStaffId,
-        serviceAddress: "Loc B",
-        servicePinCode: "400001",
-        serviceLatitude: LOC_B.lat,
-        serviceLongitude: LOC_B.lon,
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: regStaffId })
+      .expect(200);
 
     // Book freeStaffId at 09:00 AM - 10:00 AM at LOC_A
+    const d0900b = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie1)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "09:00 AM",
+          serviceAddress: "Loc A",
+          servicePinCode: "400001",
+          serviceLatitude: LOC_A.lat,
+          serviceLongitude: LOC_A.lon,
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${d0900b.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie1)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "09:00 AM",
-        staffId: freeStaffId,
-        serviceAddress: "Loc A",
-        servicePinCode: "400001",
-        serviceLatitude: LOC_A.lat,
-        serviceLongitude: LOC_A.lon,
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: freeStaffId })
+      .expect(200);
 
-    // 10:30 AM at LOC_C needs 45 + 15 = 60 min > 30 min gap -> 409!
+    // 10:30 AM at LOC_C needs 45 + 15 = 60 min > 30 min gap (and regStaffId is already booked at 10:30 AM) -> 409!
     await request(app.getHttpServer())
       .post("/api/v1/bookings")
       .set("Origin", ORIGIN)
@@ -513,7 +547,6 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
         serviceId: onsiteSvc1Id,
         startDate: date,
         timeSlot: "10:30 AM",
-        staffId: freeStaffId,
         serviceAddress: "Loc C",
         servicePinCode: "400001",
         serviceLatitude: LOC_C.lat,
@@ -530,7 +563,6 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
         serviceId: onsiteSvc1Id,
         startDate: date,
         timeSlot: "10:30 AM",
-        staffId: freeStaffId,
         serviceAddress: "No Coords Address",
         servicePinCode: "400001",
       })
@@ -548,7 +580,6 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
         serviceId: onsiteSvc1Id,
         startDate: date,
         timeSlot: "10:30 AM",
-        staffId: freeStaffId,
         serviceAddress: "Loc B",
         servicePinCode: "400001",
         serviceLatitude: LOC_B.lat,
@@ -556,20 +587,27 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
       })
       .expect(409);
 
-    // 7-8: REMOTE booking at 10:00 AM - 10:30 AM for freeStaffId does NOT need travel (201),
-    // AND occupies 10:00-10:30 so an ONSITE booking at 11:00 AM at LOC_C (needs 60m continuous) is blocked (only 30m free)!
+    // 7-8: REMOTE booking at 10:00 AM - 10:30 AM for freeStaffId does NOT need travel (200 on assign),
+    // AND occupies 10:00-10:30 so an ONSITE booking at 11:00 AM at LOC_C (needs 60m continuous) is blocked (409)!
     setTestRoutingResolver(async () => 45); // 45 + 15 = 60m required
+    const rem1000 = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie2)
+        .send({
+          serviceId: remoteSvcId,
+          startDate: date,
+          timeSlot: "10:00 AM",
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${rem1000.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie2)
-      .send({
-        serviceId: remoteSvcId,
-        startDate: date,
-        timeSlot: "10:00 AM",
-        staffId: freeStaffId,
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: freeStaffId })
+      .expect(200);
 
     await request(app.getHttpServer())
       .post("/api/v1/bookings")
@@ -579,7 +617,6 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
         serviceId: onsiteSvc1Id,
         startDate: date,
         timeSlot: "11:00 AM",
-        staffId: freeStaffId,
         serviceAddress: "Loc C",
         servicePinCode: "400001",
         serviceLatitude: LOC_C.lat,
@@ -615,19 +652,26 @@ describeIfDb("Step 7: Onsite Travel Buffer & Distance-Based Staff Scheduling (e2
     const date = futureDateStr(15);
 
     // Book regStaffId at 09:00 AM (blocks regStaffId at 10:30 AM due to 45m fixed buffer)
+    const r0900 = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", custCookie1)
+        .send({
+          serviceId: onsiteSvc1Id,
+          startDate: date,
+          timeSlot: "09:00 AM",
+          serviceAddress: "Loc A",
+          servicePinCode: "400001",
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${r0900.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", custCookie1)
-      .send({
-        serviceId: onsiteSvc1Id,
-        startDate: date,
-        timeSlot: "09:00 AM",
-        staffId: regStaffId,
-        serviceAddress: "Loc A",
-        servicePinCode: "400001",
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: regStaffId })
+      .expect(200);
 
     // 15, 21: Simultaneous unassigned bookings at 10:30 AM -> only 1 succeeds (freeStaffId), other gets 409!
     const [r1, r2] = await Promise.all([

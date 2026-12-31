@@ -250,19 +250,38 @@ async function main() {
       });
       assert.equal(outHoursRes.status, 400, "Booking outside provider working hours must be rejected (400)");
 
-      const leaveRes = await fetch(`${BASE}/api/bookings`, {
+      const leaveBookingRes = await fetch(`${BASE}/api/bookings`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: cust1.cookie },
-        body: JSON.stringify({ serviceId: svcClean.id, startDate: workDate, timeSlot: "10:00 AM", staffId: staffRecA1.id, servicePinCode: "400001" }),
+        body: JSON.stringify({ serviceId: svcClean.id, startDate: workDate, timeSlot: "10:00 AM", servicePinCode: "400001" }),
       });
-      assert.equal(leaveRes.status, 409, "Staff on leave must reject booking (409)");
+      if (leaveBookingRes.status === 201) {
+        const lbj = await leaveBookingRes.json();
+        createdBookingIds.push(lbj.booking.id);
+        const leaveAssignRes = await fetch(`${BASE}/api/bookings/${lbj.booking.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: provA.cookie },
+          body: JSON.stringify({ staffId: staffRecA1.id }),
+        });
+        assert.equal(leaveAssignRes.status, 409, "Staff on leave must reject assignment (409)");
+      } else {
+        assert.equal(leaveBookingRes.status, 409, "Staff on leave must reject booking (409)");
+      }
 
-      const skillRes = await fetch(`${BASE}/api/bookings`, {
+      const skillBookingRes = await fetch(`${BASE}/api/bookings`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: cust1.cookie },
-        body: JSON.stringify({ serviceId: svcPlumb.id, startDate: futureDate2, timeSlot: "04:00 PM", staffId: staffRecA1.id, servicePinCode: "400001" }),
+        body: JSON.stringify({ serviceId: svcPlumb.id, startDate: futureDate2, timeSlot: "04:00 PM", servicePinCode: "400001" }),
       });
-      assert.equal(skillRes.status, 400, "Unqualified staff skill must reject booking (400)");
+      assert.equal(skillBookingRes.status, 201);
+      const sbj = await skillBookingRes.json();
+      createdBookingIds.push(sbj.booking.id);
+      const skillAssignRes = await fetch(`${BASE}/api/bookings/${sbj.booking.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: provA.cookie },
+        body: JSON.stringify({ staffId: staffRecA1.id }),
+      });
+      assert.equal(skillAssignRes.status, 400, "Unqualified staff skill must reject assignment (400)");
 
       // Buffer test: b1 is at futureDate2 09:00 AM (90m -> ends 10:30 AM); 10:45 AM is within 30m buffer
       const bufRes = await fetch(`${BASE}/api/bookings`, {

@@ -348,17 +348,24 @@ describeIfDb("Step 6: Automatic Staff Assignment Offers (e2e)", () => {
     const slot = "10:30 AM";
 
     // Give busyStaffId a conflicting booking on another date? Let's test busyStaffId on busyDate too, and here book busyStaffId at 10:30 AM on leaveDate
+    const busyBooking = (
+      await request(app.getHttpServer())
+        .post("/api/v1/bookings")
+        .set("Origin", ORIGIN)
+        .set("Cookie", customerCookie)
+        .send({
+          serviceId: serviceAId,
+          startDate: date,
+          timeSlot: slot,
+        })
+        .expect(201)
+    ).body.booking;
     await request(app.getHttpServer())
-      .post("/api/v1/bookings")
+      .patch(`/api/v1/bookings/${busyBooking.id}`)
       .set("Origin", ORIGIN)
-      .set("Cookie", customerCookie)
-      .send({
-        serviceId: serviceAId,
-        startDate: date,
-        timeSlot: slot,
-        staffId: busyStaffId,
-      })
-      .expect(201);
+      .set("Cookie", provACookie)
+      .send({ staffId: busyStaffId })
+      .expect(200);
 
     const b = (
       await request(app.getHttpServer())
