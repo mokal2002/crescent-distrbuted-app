@@ -1,8 +1,8 @@
-# Crescent — Demo Data Guide (IT Support & Electrical Services)
+# Crescent — Demo Data Guide (Crescent Technoserve)
 
-This guide describes the repeatable local/staging demo dataset seeded by [backend/prisma/seed-demo.ts](../backend/prisma/seed-demo.ts) for manual end-to-end testing of Crescent across **Customer**, **Provider**, **Staff**, and **Admin** roles.
+This guide describes the repeatable local/staging dataset seeded by [backend/prisma/seed-demo.ts](../backend/prisma/seed-demo.ts) for manual end-to-end testing of Crescent across **Customer**, **Provider**, **Staff**, and **Admin** roles.
 
-> **Environment Warning:** `seed-demo.ts` refuses to run when `NODE_ENV=production`. Demo accounts use the reserved `.test` domain and local-only credentials. Never use demo credentials in production.
+> **Environment Warning:** `seed-demo.ts` refuses to run when `NODE_ENV=production`. Accounts use the reserved `.test` domain and local-only credentials. Never use test credentials in production.
 
 ---
 
@@ -19,50 +19,45 @@ DATABASE_URL="postgresql://<user>:<password>@127.0.0.1:5434/crescent_staging?sch
 
 Running `npm run db:seed:demo` multiple times is safe and idempotent—it upserts by unique `email`, `slug`, and composite keys without duplicating records or deleting existing user data.
 
-### Remove Only Demo Records
+### Remove Only Seeded Test Records
 ```bash
 npx tsx backend/prisma/seed-demo.ts --cleanup
 ```
-This removes only `@crescent.test` users/staff/addresses/subscriptions and `demo-*` services.
 
 ---
 
-## 2. Demo Login Credentials (Local / Staging Only)
+## 2. Short Testing Login Credentials (Local / Staging Only)
 
-Default password for all demo accounts (configurable via `DEMO_SEED_PASSWORD`): **`DemoPass123!`**
+Password for all accounts below: **`Pass123!`** (configurable via `DEMO_SEED_PASSWORD`).
 
-### Demo Admin (1)
-| Email | Role |
-|---|---|
-| `demo.admin@crescent.test` | `ADMIN` |
-
-### Demo Providers (10)
-All providers are verified (`isVerifiedProvider=true`), hold an active `Demo Partner Pro` subscription (`maxServices: 50`), and have working hours `09:00–20:00` (Mon–Fri) and `09:30–18:30` (Sat).
-
+### Provider (1)
 | Business Name | Email | Assignment / Travel Mode | PIN Coverage |
 |---|---|---|---|
-| Mumbai IT Solutions | `demo.provider.mumbai-it@crescent.test` | `AUTOMATIC` / `DISTANCE_BASED` | 400053, 400058, 400059, 400060, 400062, 400063, 400069, 400093, 400102 |
-| Andheri Computer Care | `demo.provider.andheri-care@crescent.test` | `MANUAL` / `FIXED` | 400053, 400058, 400059, 400060, 400069, 400093, 400102 |
-| Western Tech Support | `demo.provider.western-tech@crescent.test` | `AUTOMATIC` / `FIXED` | 400053, 400060, 400062, 400063, 400064, 400090, 400102, 400104 |
-| Goregaon IT Services | `demo.provider.goregaon-it@crescent.test` | `MANUAL` / `DISTANCE_BASED` | 400062, 400063, 400064, 400065, 400097, 400104 |
-| Malad Computer & Network Care | `demo.provider.malad-net@crescent.test` | `AUTOMATIC` / `FIXED` | 400064, 400067, 400090, 400095, 400097, 400101 |
-| Kandivali IT Maintenance | `demo.provider.kandivali-it@crescent.test` | `MANUAL` / `FIXED` | 400066, 400067, 400091, 400092, 400097, 400101, 400103 |
-| Borivali Technical Services | `demo.provider.borivali-tech@crescent.test` | `AUTOMATIC` / `DISTANCE_BASED` | 400066, 400067, 400091, 400092, 400101, 400103 |
-| Mumbai Electrical Solutions | `demo.provider.mumbai-elec@crescent.test` | `AUTOMATIC` / `DISTANCE_BASED` | 400053, 400058, 400059, 400060, 400062, 400063, 400064, 400069, 400093, 400102 |
-| Western Line Electrical Services | `demo.provider.western-elec@crescent.test` | `MANUAL` / `FIXED` | 400062, 400063, 400064, 400065, 400066, 400067, 400090, 400091, 400092, 400095, 400097, 400101, 400103, 400104 |
-| Reliable Home Electricians | `demo.provider.reliable-elec@crescent.test` | `AUTOMATIC` / `FIXED` | 400053, 400058, 400060, 400062, 400064, 400066, 400067, 400090, 400092, 400102, 400104 |
+| **Crescent Technoserve** | `provider@crescent.test` | `AUTOMATIC` / `DISTANCE_BASED` | All 21 verified Mumbai PIN codes (`400053`–`400104`) |
 
-### Demo Staff (20)
-Each provider has 2 active staff members (`demo.staff.1@crescent.test` through `demo.staff.20@crescent.test`) with a mix of `REGULAR` and `FREELANCER` staff types and approved `StaffSkill` assignments matching their provider's services.
-
-### Demo Customers (5)
-| Email | Primary Locality | Saved PIN Code(s) |
+### Customers (5)
+| Email | Locality | Saved PIN Code(s) |
 |---|---|---|
-| `demo.customer.andheri@crescent.test` | Andheri West / Andheri East | `400053`, `400069` |
-| `demo.customer.goregaon@crescent.test` | Goregaon East | `400063` |
-| `demo.customer.malad@crescent.test` | Malad West | `400064` |
-| `demo.customer.kandivali@crescent.test` | Kandivali East | `400101` |
-| `demo.customer.borivali@crescent.test` | Borivali West | `400092` |
+| `c1@crescent.test` | Andheri West / Andheri East | `400053`, `400069` |
+| `c2@crescent.test` | Goregaon East | `400063` |
+| `c3@crescent.test` | Malad West | `400064` |
+| `c4@crescent.test` | Kandivali East | `400101` |
+| `c5@crescent.test` | Borivali West | `400092` |
+
+### Staff under Crescent Technoserve (6)
+| Email | Name | Type | Role |
+|---|---|---|---|
+| `s1@crescent.test` | Aarav Kulkarni | `REGULAR` | Senior IT & Laptop Engineer |
+| `s2@crescent.test` | Neha Sawant | `FREELANCER` | Software & Network Specialist |
+| `s3@crescent.test` | Siddharth Nair | `REGULAR` | Printer, CCTV & Server Tech |
+| `s4@crescent.test` | Manoj Tawde | `REGULAR` | Senior Licensed Electrician |
+| `s5@crescent.test` | Vinayak Rane | `REGULAR` | Lighting & Fan Specialist |
+| `s6@crescent.test` | Tejas Mhatre | `FREELANCER` | Field Electrical Technician |
+
+### Admin (1)
+| Email | Role |
+|---|---|
+| `admin@crescent.test` | `ADMIN` |
 
 ---
 
@@ -70,11 +65,11 @@ Each provider has 2 active staff members (`demo.staff.1@crescent.test` through `
 
 - **Categories:**
   1. `IT Support & Computer Services` (`it-support`) — **66 services**
-  2. `Electrical Services` (`electrical`, reused existing category) — **44 services**
+  2. `Electrical Services` (`electrical`) — **44 services**
 - **Delivery Breakdown:**
-  - **ONSITE:** **83 services** (hardware repair, LAN/CCTV, electrical installation/repair/inspection)
-  - **REMOTE:** **27 services** (Windows/software support, remote desktop, email/driver setup, remote server/network checks, IT consultation)
-  - **Total:** **110 distinct services**
+  - **ONSITE:** **83 services**
+  - **REMOTE:** **27 services**
+  - **Total:** **110 distinct services** (all owned by **Crescent Technoserve**)
 
 ---
 

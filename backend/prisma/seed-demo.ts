@@ -10,7 +10,7 @@ import {
 
 const prisma = new PrismaClient();
 
-export const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD || "DemoPass123!";
+export const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD || "Pass123!";
 const DEMO_EMAIL_SUFFIX = "@crescent.test";
 
 export const VERIFIED_MUMBAI_PIN_CODES = [
@@ -87,183 +87,39 @@ interface ProviderSpec {
 
 const PROVIDER_SPECS: ProviderSpec[] = [
   {
-    key: "mumbai-it",
-    email: `demo.provider.mumbai-it${DEMO_EMAIL_SUFFIX}`,
-    name: "Rohan Deshmukh",
-    businessName: "Mumbai IT Solutions",
+    key: "crescent-technoserve",
+    email: `provider${DEMO_EMAIL_SUFFIX}`,
+    name: "Crescent Technoserve",
+    businessName: "Crescent Technoserve",
     city: "Mumbai",
     address: "204, Crystal Plaza, Andheri West, Mumbai",
-    bio: "Full-stack desktop, laptop, server, and business IT support across Andheri to Goregaon.",
+    bio: "Full-service IT support, computer & network maintenance, and licensed electrical services across Mumbai (Andheri to Borivali).",
     avatarUrl: "/images/provider-40.jpg",
-    pinCodes: ["400053", "400058", "400059", "400060", "400062", "400063", "400069", "400093", "400102"],
+    pinCodes: VERIFIED_MUMBAI_PIN_CODES.map((p) => p.pinCode),
     assignmentMode: "AUTOMATIC",
     travelMode: "DISTANCE_BASED",
-    skillSlugs: ["desktop-support", "laptop-repair", "windows-installation", "networking", "server-maintenance"],
-    staff: [
-      { email: `demo.staff.1${DEMO_EMAIL_SUFFIX}`, name: "Aarav Kulkarni", role: "Senior Systems Engineer", staffType: "REGULAR", skillSlugs: ["desktop-support", "laptop-repair", "windows-installation", "server-maintenance"] },
-      { email: `demo.staff.2${DEMO_EMAIL_SUFFIX}`, name: "Neha Sawant", role: "IT & Network Specialist", staffType: "FREELANCER", skillSlugs: ["desktop-support", "windows-installation", "networking", "server-maintenance"] },
+    skillSlugs: [
+      "desktop-support",
+      "laptop-repair",
+      "windows-installation",
+      "networking",
+      "printer-support",
+      "cctv-installation",
+      "server-maintenance",
+      "electrical-repair",
+      "wiring",
+      "fan-installation",
+      "switchboard-repair",
+      "lighting-installation",
+      "electrical-inspection",
     ],
-  },
-  {
-    key: "andheri-care",
-    email: `demo.provider.andheri-care${DEMO_EMAIL_SUFFIX}`,
-    name: "Vikram Joshi",
-    businessName: "Andheri Computer Care",
-    city: "Mumbai",
-    address: "Shop 12, Marol Naka, Andheri East, Mumbai",
-    bio: "Dedicated laptop hardware, SSD/RAM upgrades, and printer support in Andheri & Jogeshwari.",
-    avatarUrl: "/images/provider-41.jpg",
-    pinCodes: ["400053", "400058", "400059", "400060", "400069", "400093", "400102"],
-    assignmentMode: "MANUAL",
-    travelMode: "FIXED",
-    skillSlugs: ["desktop-support", "laptop-repair", "windows-installation", "printer-support"],
     staff: [
-      { email: `demo.staff.3${DEMO_EMAIL_SUFFIX}`, name: "Siddharth Nair", role: "Laptop Hardware Technician", staffType: "REGULAR", skillSlugs: ["desktop-support", "laptop-repair", "printer-support"] },
-      { email: `demo.staff.4${DEMO_EMAIL_SUFFIX}`, name: "Pooja Parab", role: "OS & Software Engineer", staffType: "REGULAR", skillSlugs: ["desktop-support", "laptop-repair", "windows-installation", "printer-support"] },
-    ],
-  },
-  {
-    key: "western-tech",
-    email: `demo.provider.western-tech${DEMO_EMAIL_SUFFIX}`,
-    name: "Karan Malhotra",
-    businessName: "Western Tech Support",
-    city: "Mumbai",
-    address: "18, Oshiwara Link Road, Jogeshwari West, Mumbai",
-    bio: "Remote software troubleshooting, Microsoft 365 setup, and onsite workstation care.",
-    avatarUrl: "/images/provider-42.jpg",
-    pinCodes: ["400053", "400060", "400062", "400063", "400064", "400090", "400102", "400104"],
-    assignmentMode: "AUTOMATIC",
-    travelMode: "FIXED",
-    skillSlugs: ["desktop-support", "windows-installation", "networking", "printer-support"],
-    staff: [
-      { email: `demo.staff.5${DEMO_EMAIL_SUFFIX}`, name: "Tanvi Shetty", role: "Remote Support Lead", staffType: "REGULAR", skillSlugs: ["desktop-support", "windows-installation", "networking", "printer-support"] },
-      { email: `demo.staff.6${DEMO_EMAIL_SUFFIX}`, name: "Omkar Patil", role: "Field Support Engineer", staffType: "FREELANCER", skillSlugs: ["desktop-support", "windows-installation", "networking", "printer-support"] },
-    ],
-  },
-  {
-    key: "goregaon-it",
-    email: `demo.provider.goregaon-it${DEMO_EMAIL_SUFFIX}`,
-    name: "Priya Menon",
-    businessName: "Goregaon IT Services",
-    city: "Mumbai",
-    address: "B-14, Film City Road, Goregaon East, Mumbai",
-    bio: "Home & studio IT care, Wi-Fi optimization, and Aarey/Goregaon/Malad onsite support.",
-    avatarUrl: "/images/provider-43.jpg",
-    pinCodes: ["400062", "400063", "400064", "400065", "400097", "400104"],
-    assignmentMode: "MANUAL",
-    travelMode: "DISTANCE_BASED",
-    skillSlugs: ["desktop-support", "laptop-repair", "networking", "cctv-installation"],
-    staff: [
-      { email: `demo.staff.7${DEMO_EMAIL_SUFFIX}`, name: "Pratik Kamble", role: "Network & CCTV Technician", staffType: "REGULAR", skillSlugs: ["desktop-support", "networking", "cctv-installation"] },
-      { email: `demo.staff.8${DEMO_EMAIL_SUFFIX}`, name: "Sneha Iyer", role: "PC & Laptop Specialist", staffType: "REGULAR", skillSlugs: ["desktop-support", "laptop-repair", "networking"] },
-    ],
-  },
-  {
-    key: "malad-net",
-    email: `demo.provider.malad-net${DEMO_EMAIL_SUFFIX}`,
-    name: "Harish Verma",
-    businessName: "Malad Computer & Network Care",
-    city: "Mumbai",
-    address: "301, Evershine Mall, Malad West, Mumbai",
-    bio: "Structured LAN cabling, router setup, IP cameras, and office printer servicing.",
-    avatarUrl: "/images/provider-44.jpg",
-    pinCodes: ["400064", "400067", "400090", "400095", "400097", "400101"],
-    assignmentMode: "AUTOMATIC",
-    travelMode: "FIXED",
-    skillSlugs: ["networking", "printer-support", "cctv-installation", "desktop-support"],
-    staff: [
-      { email: `demo.staff.9${DEMO_EMAIL_SUFFIX}`, name: "Nikhil More", role: "Network & CCTV Installer", staffType: "REGULAR", skillSlugs: ["networking", "cctv-installation", "printer-support"] },
-      { email: `demo.staff.10${DEMO_EMAIL_SUFFIX}`, name: "Rutuja Bane", role: "IT & Printer Technician", staffType: "FREELANCER", skillSlugs: ["networking", "printer-support", "desktop-support", "cctv-installation"] },
-    ],
-  },
-  {
-    key: "kandivali-it",
-    email: `demo.provider.kandivali-it${DEMO_EMAIL_SUFFIX}`,
-    name: "Sandeep Gupta",
-    businessName: "Kandivali IT Maintenance",
-    city: "Mumbai",
-    address: "22, Thakur Village, Kandivali East, Mumbai",
-    bio: "AMC contracts, small-office server maintenance, and workstation support for Kandivali & Borivali.",
-    avatarUrl: "/images/provider-45.jpg",
-    pinCodes: ["400066", "400067", "400091", "400092", "400097", "400101", "400103"],
-    assignmentMode: "MANUAL",
-    travelMode: "FIXED",
-    skillSlugs: ["server-maintenance", "networking", "desktop-support", "windows-installation"],
-    staff: [
-      { email: `demo.staff.11${DEMO_EMAIL_SUFFIX}`, name: "Kunal Chavan", role: "Server & Infrastructure Engineer", staffType: "REGULAR", skillSlugs: ["server-maintenance", "networking", "desktop-support"] },
-      { email: `demo.staff.12${DEMO_EMAIL_SUFFIX}`, name: "Anjali Rao", role: "Systems Administrator", staffType: "REGULAR", skillSlugs: ["server-maintenance", "networking", "windows-installation", "desktop-support"] },
-    ],
-  },
-  {
-    key: "borivali-tech",
-    email: `demo.provider.borivali-tech${DEMO_EMAIL_SUFFIX}`,
-    name: "Meera Kulkarni",
-    businessName: "Borivali Technical Services",
-    city: "Mumbai",
-    address: "9, IC Colony Road, Borivali West, Mumbai",
-    bio: "Combined IT hardware, UPS, CCTV, and home electrical maintenance across Borivali & Kandivali.",
-    avatarUrl: "/images/avatar-50.jpg",
-    pinCodes: ["400066", "400067", "400091", "400092", "400101", "400103"],
-    assignmentMode: "AUTOMATIC",
-    travelMode: "DISTANCE_BASED",
-    skillSlugs: ["laptop-repair", "cctv-installation", "electrical-repair", "electrical-inspection", "wiring"],
-    staff: [
-      { email: `demo.staff.13${DEMO_EMAIL_SUFFIX}`, name: "Rakesh Shinde", role: "Multi-Skill IT & Electrical Tech", staffType: "REGULAR", skillSlugs: ["laptop-repair", "cctv-installation", "electrical-repair", "electrical-inspection"] },
-      { email: `demo.staff.14${DEMO_EMAIL_SUFFIX}`, name: "Deepak Yadav", role: "Field Technician", staffType: "FREELANCER", skillSlugs: ["laptop-repair", "cctv-installation", "electrical-repair", "wiring", "electrical-inspection"] },
-    ],
-  },
-  {
-    key: "mumbai-elec",
-    email: `demo.provider.mumbai-elec${DEMO_EMAIL_SUFFIX}`,
-    name: "Rajesh Parab",
-    businessName: "Mumbai Electrical Solutions",
-    city: "Mumbai",
-    address: "45, S.V. Road, Andheri West, Mumbai",
-    bio: "Licensed residential and commercial electrical fault diagnosis, MCB/DB work, and wiring.",
-    avatarUrl: "/images/avatar-51.jpg",
-    pinCodes: ["400053", "400058", "400059", "400060", "400062", "400063", "400064", "400069", "400093", "400102"],
-    assignmentMode: "AUTOMATIC",
-    travelMode: "DISTANCE_BASED",
-    skillSlugs: ["electrical-repair", "wiring", "switchboard-repair", "electrical-inspection"],
-    staff: [
-      { email: `demo.staff.15${DEMO_EMAIL_SUFFIX}`, name: "Manoj Tawde", role: "Senior Licensed Electrician", staffType: "REGULAR", skillSlugs: ["electrical-repair", "wiring", "switchboard-repair", "electrical-inspection"] },
-      { email: `demo.staff.16${DEMO_EMAIL_SUFFIX}`, name: "Ganesh Kadam", role: "Commercial Electrician", staffType: "FREELANCER", skillSlugs: ["electrical-repair", "wiring", "switchboard-repair", "electrical-inspection"] },
-    ],
-  },
-  {
-    key: "western-elec",
-    email: `demo.provider.western-elec${DEMO_EMAIL_SUFFIX}`,
-    name: "Suresh Bane",
-    businessName: "Western Line Electrical Services",
-    city: "Mumbai",
-    address: "102, Link Road, Malad West, Mumbai",
-    bio: "Fans, lighting, inverter/UPS connections, and electrical inspections from Goregaon to Borivali.",
-    avatarUrl: "/images/avatar-52.jpg",
-    pinCodes: ["400062", "400063", "400064", "400065", "400066", "400067", "400090", "400091", "400092", "400095", "400097", "400101", "400103", "400104"],
-    assignmentMode: "MANUAL",
-    travelMode: "FIXED",
-    skillSlugs: ["fan-installation", "lighting-installation", "electrical-repair", "electrical-inspection"],
-    staff: [
-      { email: `demo.staff.17${DEMO_EMAIL_SUFFIX}`, name: "Vinayak Rane", role: "Lighting & Fan Specialist", staffType: "REGULAR", skillSlugs: ["fan-installation", "lighting-installation", "electrical-repair"] },
-      { email: `demo.staff.18${DEMO_EMAIL_SUFFIX}`, name: "Amol Jadhav", role: "Inspection & Power Technician", staffType: "REGULAR", skillSlugs: ["fan-installation", "lighting-installation", "electrical-repair", "electrical-inspection"] },
-    ],
-  },
-  {
-    key: "reliable-elec",
-    email: `demo.provider.reliable-elec${DEMO_EMAIL_SUFFIX}`,
-    name: "Nitin Salvi",
-    businessName: "Reliable Home Electricians",
-    city: "Mumbai",
-    address: "7, Lokhandwala Complex, Andheri West, Mumbai",
-    bio: "Fast home electrical repairs, switchboards, geyser/AC points, and earthing safety checks.",
-    avatarUrl: "/images/provider-40.jpg",
-    pinCodes: ["400053", "400058", "400060", "400062", "400064", "400066", "400067", "400090", "400092", "400102", "400104"],
-    assignmentMode: "AUTOMATIC",
-    travelMode: "FIXED",
-    skillSlugs: ["electrical-repair", "switchboard-repair", "fan-installation", "wiring", "lighting-installation"],
-    staff: [
-      { email: `demo.staff.19${DEMO_EMAIL_SUFFIX}`, name: "Sagar Bhosale", role: "Home Electrical Technician", staffType: "REGULAR", skillSlugs: ["electrical-repair", "switchboard-repair", "fan-installation", "wiring", "lighting-installation"] },
-      { email: `demo.staff.20${DEMO_EMAIL_SUFFIX}`, name: "Tejas Mhatre", role: "Emergency Electrician", staffType: "FREELANCER", skillSlugs: ["electrical-repair", "switchboard-repair", "fan-installation", "wiring", "lighting-installation"] },
+      { email: `s1${DEMO_EMAIL_SUFFIX}`, name: "Aarav Kulkarni", role: "Senior IT & Laptop Engineer", staffType: "REGULAR", skillSlugs: ["desktop-support", "laptop-repair", "windows-installation", "server-maintenance"] },
+      { email: `s2${DEMO_EMAIL_SUFFIX}`, name: "Neha Sawant", role: "Software & Network Specialist", staffType: "FREELANCER", skillSlugs: ["desktop-support", "windows-installation", "networking", "printer-support"] },
+      { email: `s3${DEMO_EMAIL_SUFFIX}`, name: "Siddharth Nair", role: "Printer, CCTV & Server Tech", staffType: "REGULAR", skillSlugs: ["printer-support", "cctv-installation", "networking", "server-maintenance", "laptop-repair"] },
+      { email: `s4${DEMO_EMAIL_SUFFIX}`, name: "Manoj Tawde", role: "Senior Licensed Electrician", staffType: "REGULAR", skillSlugs: ["electrical-repair", "wiring", "switchboard-repair", "electrical-inspection"] },
+      { email: `s5${DEMO_EMAIL_SUFFIX}`, name: "Vinayak Rane", role: "Lighting & Fan Specialist", staffType: "REGULAR", skillSlugs: ["fan-installation", "lighting-installation", "electrical-repair", "electrical-inspection"] },
+      { email: `s6${DEMO_EMAIL_SUFFIX}`, name: "Tejas Mhatre", role: "Field Electrical Technician", staffType: "FREELANCER", skillSlugs: ["electrical-repair", "wiring", "fan-installation", "switchboard-repair", "lighting-installation", "electrical-inspection"] },
     ],
   },
 ];
@@ -575,7 +431,7 @@ function buildServices(): ServiceSpec[] {
 
 const CUSTOMER_SPECS = [
   {
-    email: `demo.customer.andheri${DEMO_EMAIL_SUFFIX}`,
+    email: `c1${DEMO_EMAIL_SUFFIX}`,
     name: "Ananya Sharma",
     firstName: "Ananya",
     lastName: "Sharma",
@@ -611,7 +467,7 @@ const CUSTOMER_SPECS = [
     ],
   },
   {
-    email: `demo.customer.goregaon${DEMO_EMAIL_SUFFIX}`,
+    email: `c2${DEMO_EMAIL_SUFFIX}`,
     name: "Karan Mehta",
     firstName: "Karan",
     lastName: "Mehta",
@@ -634,7 +490,7 @@ const CUSTOMER_SPECS = [
     ],
   },
   {
-    email: `demo.customer.malad${DEMO_EMAIL_SUFFIX}`,
+    email: `c3${DEMO_EMAIL_SUFFIX}`,
     name: "Priya Nair",
     firstName: "Priya",
     lastName: "Nair",
@@ -657,7 +513,7 @@ const CUSTOMER_SPECS = [
     ],
   },
   {
-    email: `demo.customer.kandivali${DEMO_EMAIL_SUFFIX}`,
+    email: `c4${DEMO_EMAIL_SUFFIX}`,
     name: "Rohan Verma",
     firstName: "Rohan",
     lastName: "Verma",
@@ -680,7 +536,7 @@ const CUSTOMER_SPECS = [
     ],
   },
   {
-    email: `demo.customer.borivali${DEMO_EMAIL_SUFFIX}`,
+    email: `c5${DEMO_EMAIL_SUFFIX}`,
     name: "Sneha Kulkarni",
     firstName: "Sneha",
     lastName: "Kulkarni",
@@ -706,21 +562,39 @@ const CUSTOMER_SPECS = [
 
 async function cleanupDemoData() {
   console.info("[DemoSeed] Cleaning up @crescent.test demo records...");
-  const demoServices = await prisma.service.findMany({
-    where: { slug: { startsWith: "demo-" } },
-    select: { id: true },
-  });
-  const demoServiceIds = demoServices.map((s) => s.id);
-  if (demoServiceIds.length > 0) {
-    await prisma.serviceSkill.deleteMany({ where: { serviceId: { in: demoServiceIds } } });
-    await prisma.service.deleteMany({ where: { id: { in: demoServiceIds } } });
-  }
   const demoUsers = await prisma.user.findMany({
     where: { email: { endsWith: DEMO_EMAIL_SUFFIX } },
     select: { id: true },
   });
   const demoUserIds = demoUsers.map((u) => u.id);
+  const demoServices = await prisma.service.findMany({
+    where: { slug: { startsWith: "demo-" } },
+    select: { id: true },
+  });
+  const demoServiceIds = demoServices.map((s) => s.id);
+  if (demoUserIds.length > 0 || demoServiceIds.length > 0) {
+    const demoBookings = await prisma.booking.findMany({
+      where: {
+        OR: [
+          ...(demoUserIds.length > 0 ? [{ customerId: { in: demoUserIds } }, { providerId: { in: demoUserIds } }] : []),
+          ...(demoServiceIds.length > 0 ? [{ serviceId: { in: demoServiceIds } }] : []),
+        ],
+      },
+      select: { id: true },
+    });
+    const demoBookingIds = demoBookings.map((b) => b.id);
+    if (demoBookingIds.length > 0) {
+      await prisma.staffBookingOffer.deleteMany({ where: { bookingId: { in: demoBookingIds } } });
+      await prisma.booking.deleteMany({ where: { id: { in: demoBookingIds } } });
+    }
+  }
+  if (demoServiceIds.length > 0) {
+    await prisma.serviceSkill.deleteMany({ where: { serviceId: { in: demoServiceIds } } });
+    await prisma.service.deleteMany({ where: { id: { in: demoServiceIds } } });
+  }
   if (demoUserIds.length > 0) {
+    await prisma.notificationOutbox.deleteMany({ where: { recipientId: { in: demoUserIds } } });
+    await prisma.notification.deleteMany({ where: { userId: { in: demoUserIds } } });
     await prisma.staffMember.deleteMany({ where: { providerId: { in: demoUserIds } } });
     await prisma.customerAddress.deleteMany({ where: { userId: { in: demoUserIds } } });
     await prisma.providerSubscription.deleteMany({ where: { providerId: { in: demoUserIds } } });
@@ -743,14 +617,14 @@ async function main() {
   console.info("[DemoSeed] Seeding Crescent IT & Electrical demo dataset (Andheri to Borivali, Mumbai)...");
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
-  // 1. Demo Admin
+  // 1. Admin
   const demoAdmin = await prisma.user.upsert({
-    where: { email: `demo.admin${DEMO_EMAIL_SUFFIX}` },
+    where: { email: `admin${DEMO_EMAIL_SUFFIX}` },
     create: {
-      email: `demo.admin${DEMO_EMAIL_SUFFIX}`,
+      email: `admin${DEMO_EMAIL_SUFFIX}`,
       passwordHash,
-      name: "Demo Operations Admin",
-      firstName: "Demo",
+      name: "Platform Admin",
+      firstName: "Platform",
       lastName: "Admin",
       role: "ADMIN",
       city: "Mumbai",
@@ -824,20 +698,20 @@ async function main() {
     skillIdBySlug.set(sk.slug, record.id);
   }
 
-  // 4. Demo Membership Plan (maxServices: 50 so providers can publish freely)
+  // 4. Partner Membership Plan (maxServices: 200 so Crescent Technoserve can publish all 110+ services)
   const demoPlan = await prisma.membershipPlan.upsert({
-    where: { slug: "demo-partner-pro" },
+    where: { slug: "partner-pro" },
     create: {
-      name: "Demo Partner Pro",
-      slug: "demo-partner-pro",
+      name: "Partner Pro",
+      slug: "partner-pro",
       price: 0,
       durationDays: 365,
-      maxServices: 50,
-      features: ["Up to 50 published services", "Staff & automatic offer scheduling"],
+      maxServices: 200,
+      features: ["Up to 200 published services", "Staff & automatic offer scheduling"],
       isActive: true,
     },
     update: {
-      maxServices: 50,
+      maxServices: 200,
       isActive: true,
     },
   });
@@ -982,13 +856,14 @@ async function main() {
     staffIdsByProviderAndSkill.set(p.key, staffList);
   }
 
-  // 6. Demo Services (110 distinct services)
+  // 6. Services (110 distinct services owned by Crescent Technoserve)
   const services = buildServices();
+  const crescentProviderId = providerIdByKey.get("crescent-technoserve");
+  if (!crescentProviderId) throw new Error("Missing Crescent Technoserve provider");
   const serviceIdsByProvider = new Map<string, string[]>();
 
   for (const svc of services) {
-    const providerId = providerIdByKey.get(svc.providerKey);
-    if (!providerId) throw new Error(`Unknown providerKey: ${svc.providerKey}`);
+    const providerId = crescentProviderId;
 
     const record = await prisma.service.upsert({
       where: { slug: svc.slug },
@@ -1051,9 +926,9 @@ async function main() {
       });
     }
 
-    const list = serviceIdsByProvider.get(svc.providerKey) ?? [];
+    const list = serviceIdsByProvider.get("crescent-technoserve") ?? [];
     list.push(record.id);
-    serviceIdsByProvider.set(svc.providerKey, list);
+    serviceIdsByProvider.set("crescent-technoserve", list);
   }
 
   // Ensure each demo staff member's serviceIds includes services for their provider
@@ -1108,7 +983,7 @@ async function main() {
   }
 
   console.info(
-    `[DemoSeed] Complete: ${VERIFIED_MUMBAI_PIN_CODES.length} verified PIN codes, 2 categories, ${PROVIDER_SPECS.length} providers, 20 staff, ${CUSTOMER_SPECS.length} customers, ${services.length} services.`
+    `[DemoSeed] Complete: ${VERIFIED_MUMBAI_PIN_CODES.length} verified PIN codes, 2 categories, ${PROVIDER_SPECS.length} provider (Crescent Technoserve), 6 staff, ${CUSTOMER_SPECS.length} customers, ${services.length} services.`
   );
 }
 
