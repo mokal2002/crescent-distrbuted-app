@@ -29,6 +29,7 @@
     "worker:start": "npm --workspace=@crescent/worker run start",
     "worker:notifications": "tsx backend/worker/src/notification-worker.ts",
     "db:seed": "tsx backend/prisma/seed.ts",
+    "db:seed:demo": "tsx backend/prisma/seed-demo.ts",
     "db:migrate-wp": "tsx backend/prisma/migrate-wp.ts"
   },
   "devDependencies": {
