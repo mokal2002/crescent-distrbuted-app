@@ -63,7 +63,7 @@ export function Navbar({
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-card overflow-x-clip">
       <div className="public-container flex min-h-[60px] md:min-h-[64px] lg:min-h-[68px] items-center justify-between gap-2 md:gap-4 lg:gap-6">
-        <div className="flex items-center gap-2 md:gap-5 lg:gap-8 min-w-0">
+        <div className="flex items-center gap-2 md:gap-4 xl:gap-5 min-w-0">
           <BrandLogo className="shrink-0" />
 
           <nav
@@ -97,7 +97,7 @@ export function Navbar({
           <form
             action="/services"
             method="GET"
-            className="hidden lg:block relative w-56 xl:w-64"
+            className="hidden lg:block relative w-44 xl:w-48 2xl:w-60"
           >
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <input

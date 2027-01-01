@@ -109,7 +109,7 @@ body {
 
   @media (min-width: 1280px) {
     .public-container {
-      width: 80%;
+      width: 70%;
       max-width: 1536px;
     }
   }
