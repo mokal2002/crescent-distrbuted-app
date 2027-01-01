@@ -54,13 +54,10 @@ export function LocationSelector({
         size="sm"
         data-testid="location-selector-trigger"
         onClick={() => setPickerOpen(true)}
-        className="h-10 sm:h-9 rounded-full border-border/80 bg-background/80 hover:bg-muted/70 gap-1.5 text-left px-2 sm:px-3 max-w-[120px] min-[375px]:max-w-[160px] sm:max-w-[260px]"
+        className="h-9 rounded-full border-border bg-muted/50 hover:bg-muted gap-1 sm:gap-1.5 text-left px-2 sm:px-3 max-w-[72px] min-[360px]:max-w-[100px] min-[390px]:max-w-[116px] sm:max-w-[150px] lg:max-w-[210px]"
       >
         <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
         <div className="min-w-0 flex-1 leading-tight">
-          <span className="hidden sm:block text-[10px] text-muted-foreground leading-none">
-            {location ? "Delivering services to" : "Service location"}
-          </span>
           <span className="block truncate text-xs font-medium text-foreground">
             {displayText}
           </span>

@@ -169,18 +169,27 @@ export default async function HomePage({
                 </div>
               </div>
 
-              {/* Right Column: Crescent Hero Visual Showcase */}
+              {/* Right Column: Crescent Architectural Overview Card */}
               <div className="lg:col-span-5 relative hidden sm:block">
-                <div className="relative rounded-3xl p-2 bg-muted/70 border border-border/80 shadow-xl">
-                  <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-muted">
-                    <img
-                      src="/images/hero-professionals.jpg"
-                      alt="Verified Crescent service professionals"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2.5 px-1 pb-1">
-                    <div className="flex items-center gap-2.5 rounded-xl bg-card/95 p-3 border border-border/60 shadow-xs">
+                <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-5">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
+                      <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                        {categories.length}
+                      </p>
+                      <p className="text-xs font-medium text-muted-foreground mt-1">
+                        Service Categories
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
+                      <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                        {services.length}+
+                      </p>
+                      <p className="text-xs font-medium text-muted-foreground mt-1">
+                        {hasLocationSelected ? "Local & Remote Services" : "Remote Services"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4 flex items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                         <ShieldCheck className="h-4 w-4" />
                       </div>
@@ -189,7 +198,7 @@ export default async function HomePage({
                         <p className="text-[11px] text-muted-foreground mt-1">Checked &amp; trusted</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2.5 rounded-xl bg-card/95 p-3 border border-border/60 shadow-xs">
+                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4 flex items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-secondary-foreground shrink-0">
                         <CalendarCheck className="h-4 w-4" />
                       </div>
@@ -198,6 +207,12 @@ export default async function HomePage({
                         <p className="text-[11px] text-muted-foreground mt-1">Transparent pricing</p>
                       </div>
                     </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 pt-1 border-t border-border/60 text-xs text-muted-foreground">
+                    <span>Remote sessions &amp; PIN-verified onsite visits</span>
+                    <Link href="/services" className="font-semibold text-primary hover:underline shrink-0">
+                      Browse all →
+                    </Link>
                   </div>
                 </div>
               </div>

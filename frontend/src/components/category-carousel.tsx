@@ -30,6 +30,7 @@ const categoryIcons: Record<string, React.ReactNode> = {
   carpentry: <Hammer className="h-5 w-5" />,
   cleaning: <Sparkles className="h-5 w-5" />,
   computer: <Laptop className="h-5 w-5" />,
+  "it-support": <Laptop className="h-5 w-5" />,
   construction: <Home className="h-5 w-5" />,
   electrical: <Zap className="h-5 w-5" />,
   interior: <Paintbrush className="h-5 w-5" />,
@@ -37,9 +38,9 @@ const categoryIcons: Record<string, React.ReactNode> = {
 };
 
 const categoryIconTones = [
-  "bg-pink-500/10 text-pink-600 dark:text-pink-400",
-  "bg-purple-500/10 text-purple-600 dark:text-purple-400",
-  "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+  "bg-secondary text-secondary-foreground",
+  "bg-accent text-accent-foreground",
+  "bg-primary/10 text-primary",
 ];
 
 export function CategoryCarousel({ categories }: { categories: CategoryCarouselItem[] }) {
