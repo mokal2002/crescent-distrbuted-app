@@ -53,7 +53,7 @@ export default async function CmsPublicPage({
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
-      <main className="flex-1 container mx-auto px-4 py-12 max-w-4xl">
+      <main className="flex-1 public-container py-10 md:py-12">
         <h1 className="text-3xl font-bold tracking-tight mb-6">{page.title}</h1>
         <Card className="rounded-2xl border-border/80 shadow-xs">
           <CardContent

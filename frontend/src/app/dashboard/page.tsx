@@ -22,7 +22,7 @@ export default async function DashboardPage() {
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
       <main className="flex-1 bg-muted/20">
-        <Suspense fallback={<div className="container mx-auto p-8">Loading dashboard...</div>}>
+        <Suspense fallback={<div className="public-container py-8">Loading dashboard...</div>}>
           <DashboardShell user={user} />
         </Suspense>
       </main>

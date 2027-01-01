@@ -68,7 +68,7 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
     router.replace(`/dashboard?tab=${encodeURIComponent(next)}`, { scroll: false });
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="public-container py-6 md:py-8">
       <Tabs
         value={activeTab}
         onValueChange={navigateTab}

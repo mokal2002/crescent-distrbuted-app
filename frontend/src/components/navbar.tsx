@@ -97,7 +97,7 @@ export function Navbar({
           <form
             action="/services"
             method="GET"
-            className="hidden lg:block relative w-44 xl:w-48 2xl:w-60"
+            className="hidden xl:block relative w-36 2xl:w-52"
           >
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <input
@@ -126,7 +126,7 @@ export function Navbar({
                       {user.name.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="hidden lg:inline text-sm font-medium max-w-[120px] truncate">{user.name}</span>
+                  <span className="hidden lg:inline text-sm font-medium max-w-[90px] truncate">{user.name}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">

@@ -94,23 +94,29 @@ body {
 }
 
 @layer utilities {
-  .public-container {
+  .public-container,
+  .app-shell-container {
     width: 100%;
-    padding-inline: 1rem;
     margin-inline: auto;
   }
 
+  .public-container {
+    padding-inline: 1rem;
+  }
+
   @media (min-width: 768px) {
-    .public-container {
+    .public-container,
+    .app-shell-container {
       width: 92%;
       padding-inline: 0;
     }
   }
 
   @media (min-width: 1280px) {
-    .public-container {
+    .public-container,
+    .app-shell-container {
       width: 70%;
-      max-width: 1536px;
+      max-width: 1800px;
     }
   }
 }

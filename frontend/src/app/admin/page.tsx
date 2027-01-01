@@ -147,7 +147,7 @@ export default function SuperAdminOverviewPage() {
       ) : (
         <>
           {/* Primary Financial & Marketplace KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4">
             <StatCard
               label="Gross Marketplace Sales"
               value={formatCurrency(m?.grossRevenue ?? 0)}

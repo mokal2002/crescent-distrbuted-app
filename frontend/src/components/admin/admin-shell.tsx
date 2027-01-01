@@ -193,15 +193,16 @@ export function AdminShell({
   }, [query]);
 
   return (
-    <div className="min-h-screen flex bg-background text-foreground overflow-x-hidden">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-border/80 bg-card sticky top-0 h-screen">
-        <SidebarContent pathname={pathname} />
-      </aside>
+    <div className="min-h-screen bg-background text-foreground overflow-x-clip">
+      <div className="app-shell-container min-h-screen flex lg:border-x lg:border-border/60">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block w-64 shrink-0 border-r border-border/80 bg-card sticky top-0 h-screen">
+          <SidebarContent pathname={pathname} />
+        </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 border-b border-border/80 bg-card/90 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="sticky top-0 z-30 h-16 border-b border-border/80 bg-card/90 backdrop-blur-md px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-md">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -263,9 +264,10 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl w-full min-w-0 mx-auto space-y-6">
-          {children}
-        </main>
+          <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 w-full min-w-0 space-y-6">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );

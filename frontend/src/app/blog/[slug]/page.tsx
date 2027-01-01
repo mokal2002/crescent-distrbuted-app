@@ -37,7 +37,7 @@ export default async function BlogDetailPage({
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
-      <main className="flex-1 container mx-auto px-4 py-12 max-w-3xl space-y-6">
+      <main className="flex-1 public-container py-10 md:py-12 space-y-6">
         <Link href="/blog" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to Journal
         </Link>
