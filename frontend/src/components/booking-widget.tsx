@@ -66,6 +66,15 @@ export function BookingWidget({
   const [availLoading, setAvailLoading] = useState(false);
   const [availRefreshKey, setAvailRefreshKey] = useState(0);
   const [isHoliday, setIsHoliday] = useState(false);
+  const [confirmedBooking, setConfirmedBooking] = useState<{
+    bookingNumber: string;
+    status: string;
+    totalPrice: number | string;
+    startDate: string;
+    timeSlot: string | null;
+    serviceAddress?: string | null;
+    servicePinCode?: string | null;
+  } | null>(null);
   const [slotStates, setSlotStates] = useState<
     {
       timeSlot: string;
@@ -205,13 +214,88 @@ export function BookingWidget({
           ? `Booking ${data.booking.bookingNumber} created! Proceed to payment in your dashboard.`
           : `Booking request ${data.booking.bookingNumber} sent to provider.`
       );
-      router.push("/dashboard?tab=bookings");
+      setConfirmedBooking({
+        bookingNumber: data.booking.bookingNumber,
+        status: data.booking.status || "PENDING",
+        totalPrice: data.booking.totalPrice ?? displayTotal,
+        startDate: date,
+        timeSlot,
+        serviceAddress: !isRemote ? serviceAddress.trim() || null : null,
+        servicePinCode: !isRemote ? servicePinCode.trim() || null : null,
+      });
       router.refresh();
     } catch {
       toast.error("Network error while creating booking");
     } finally {
       setLoading(false);
     }
+  }
+
+  if (confirmedBooking) {
+    return (
+      <Card className="sticky top-24 shadow-lg border-primary/25 rounded-2xl">
+        <CardHeader className="pb-4 border-b">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-lg">Booking request sent</CardTitle>
+              <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                Ref: {confirmedBooking.bookingNumber}
+              </p>
+            </div>
+          </div>
+          <div className="pt-2 flex flex-wrap gap-1.5">
+            <Badge variant="secondary" className="text-xs">
+              {confirmedBooking.status}
+            </Badge>
+            <Badge variant="outline" className="text-xs gap-1">
+              {deliveryType === "REMOTE" ? <Globe className="h-3 w-3" /> : <MapPin className="h-3 w-3" />}
+              {deliveryType}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-5 space-y-4">
+          <div className="rounded-xl border bg-muted/40 p-3.5 space-y-2 text-sm">
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Date &amp; Slot</span>
+              <span className="font-medium text-right tabular-nums">
+                {confirmedBooking.startDate}{confirmedBooking.timeSlot ? ` · ${confirmedBooking.timeSlot}` : ""}
+              </span>
+            </div>
+            {confirmedBooking.serviceAddress && (
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground shrink-0">Address</span>
+                <span className="font-medium text-right text-xs">
+                  {confirmedBooking.serviceAddress}
+                  {confirmedBooking.servicePinCode ? ` (${confirmedBooking.servicePinCode})` : ""}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between gap-2 pt-1 border-t border-border/60">
+              <span className="text-muted-foreground">Total Payable</span>
+              <span className="font-bold tabular-nums">{formatCurrency(confirmedBooking.totalPrice)}</span>
+            </div>
+          </div>
+
+          <div className="space-y-2 text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground">What happens next</p>
+            <p>1. The provider reviews your request and confirms availability.</p>
+            <p>2. After confirmation, the provider assigns an eligible technician.</p>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-1">
+            <Button className="w-full min-h-11" onClick={() => router.push("/dashboard?tab=bookings")}>
+              View My Bookings
+            </Button>
+            <Button variant="outline" className="w-full min-h-11" onClick={() => router.push("/services")}>
+              Browse More Services
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (

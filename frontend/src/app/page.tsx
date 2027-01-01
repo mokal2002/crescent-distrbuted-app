@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Sparkles,
   ShieldCheck,
-  Star,
   CalendarCheck,
   CheckCircle2,
 } from "lucide-react";
@@ -85,21 +84,19 @@ export default async function HomePage({
       <Navbar user={user} />
 
       <main className="flex-1">
-        {/* Crescent Split Hero with White + Pink/Purple/Blue Accents */}
-        <section className="relative overflow-hidden border-b bg-background py-14 md:py-20">
-          {/* Subtle Ambient Pink / Purple / Blue Glow */}
-          <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-pink-500/10 blur-3xl" />
-          <div className="pointer-events-none absolute top-10 right-1/3 h-72 w-72 rounded-full bg-purple-500/10 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
+        {/* Crescent Split Hero */}
+        <section className="relative overflow-hidden border-b bg-background py-10 md:py-16">
+          <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-secondary/40 blur-3xl" />
 
           <div className="container relative mx-auto px-4">
             <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12">
               <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
                 <Badge
                   variant="secondary"
-                  className="rounded-full bg-accent text-accent-foreground border border-pink-200/70 dark:border-pink-500/20 px-3.5 py-1 gap-1.5"
+                  className="rounded-full bg-secondary text-secondary-foreground border border-border/60 px-3.5 py-1 gap-1.5"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 text-pink-600 dark:text-pink-400" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                   Trusted Local Services
                 </Badge>
 
@@ -108,7 +105,7 @@ export default async function HomePage({
                   heroTitle === "Book trusted local providers, effortlessly" ? (
                     <>
                       Book trusted local{" "}
-                      <span className="bg-gradient-to-r from-pink-600 via-purple-600 to-blue-600 bg-clip-text text-transparent">
+                      <span className="text-primary">
                         providers, effortlessly
                       </span>
                     </>
@@ -130,7 +127,7 @@ export default async function HomePage({
                       className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
                     >
                       <div className="relative flex-1">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-purple-600 dark:text-purple-400" />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
                         <Input
                           name="q"
                           placeholder="What service do you need?"
@@ -139,7 +136,7 @@ export default async function HomePage({
                       </div>
                       <Separator orientation="vertical" className="hidden sm:block h-6" />
                       <div className="relative sm:w-44">
-                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
                         <Input
                           name="location"
                           placeholder="Location"
@@ -149,7 +146,7 @@ export default async function HomePage({
                       <Button
                         type="submit"
                         size="lg"
-                        className="rounded-xl px-7 bg-gradient-to-r from-pink-600 via-purple-600 to-blue-600 text-white hover:opacity-95 border-0 shadow-sm"
+                        className="rounded-xl px-7 shadow-sm"
                       >
                         Search
                       </Button>
@@ -164,7 +161,7 @@ export default async function HomePage({
                     <Link
                       key={cat.id}
                       href={`/categories/${cat.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground hover:border-purple-400/50 hover:bg-secondary hover:text-secondary-foreground transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground hover:border-primary/50 hover:bg-secondary hover:text-secondary-foreground transition-colors"
                     >
                       {cat.name}
                     </Link>
@@ -174,7 +171,7 @@ export default async function HomePage({
 
               {/* Right Column: Crescent Hero Visual Showcase */}
               <div className="lg:col-span-5 relative hidden sm:block">
-                <div className="relative rounded-3xl p-2 bg-gradient-to-br from-pink-500/20 via-purple-500/20 to-blue-500/20 border border-border/60 shadow-xl">
+                <div className="relative rounded-3xl p-2 bg-muted/70 border border-border/80 shadow-xl">
                   <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-muted">
                     <img
                       src="/images/hero-professionals.jpg"
@@ -184,16 +181,16 @@ export default async function HomePage({
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2.5 px-1 pb-1">
                     <div className="flex items-center gap-2.5 rounded-xl bg-card/95 p-3 border border-border/60 shadow-xs">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-pink-500/10 text-pink-600 dark:text-pink-400 shrink-0">
-                        <Star className="h-4 w-4 fill-current" />
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                        <ShieldCheck className="h-4 w-4" />
                       </div>
                       <div>
-                        <p className="text-xs font-bold leading-none">4.9 / 5 Rating</p>
-                        <p className="text-[11px] text-muted-foreground mt-1">Verified reviews</p>
+                        <p className="text-xs font-bold leading-none">Verified Pros</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">Checked &amp; trusted</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2.5 rounded-xl bg-card/95 p-3 border border-border/60 shadow-xs">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-secondary-foreground shrink-0">
                         <CalendarCheck className="h-4 w-4" />
                       </div>
                       <div>
@@ -214,7 +211,7 @@ export default async function HomePage({
             <div className="container mx-auto px-4">
               <div className="flex items-end justify-between mb-6 gap-4">
                 <div>
-                  <Badge variant="outline" className="mb-2 rounded-full border-purple-300/60 text-purple-700 dark:text-purple-300">
+                  <Badge variant="outline" className="mb-2 rounded-full border-primary/30 text-primary">
                     Explore Categories
                   </Badge>
                   <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -238,8 +235,8 @@ export default async function HomePage({
           <div className="container mx-auto px-4">
             <div className="flex items-end justify-between mb-8 gap-4">
               <div>
-                <Badge variant="outline" className="mb-2 rounded-full border-pink-300/60 text-pink-700 dark:text-pink-300">
-                  Top Rated
+                <Badge variant="outline" className="mb-2 rounded-full border-primary/30 text-primary">
+                  Featured Services
                 </Badge>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Popular services</h2>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -281,15 +278,19 @@ export default async function HomePage({
                 description="Check back soon as verified local professionals join Crescent."
               />
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:gap-6 md:overflow-visible">
                 {services.map((service) => (
-                  <ServiceCard
+                  <div
                     key={service.id}
-                    service={{
-                      ...service,
-                      price: Number(service.price),
-                    }}
-                  />
+                    className="w-[calc(50%-6px)] shrink-0 snap-start md:w-auto"
+                  >
+                    <ServiceCard
+                      service={{
+                        ...service,
+                        price: Number(service.price),
+                      }}
+                    />
+                  </div>
                 ))}
               </div>
             )}
@@ -300,7 +301,7 @@ export default async function HomePage({
         <section className="py-14 bg-muted/40 border-y">
           <div className="container mx-auto px-4">
             <div className="text-center max-w-xl mx-auto mb-10">
-              <Badge variant="outline" className="mb-2 rounded-full border-blue-300/60 text-blue-700 dark:text-blue-300">
+              <Badge variant="outline" className="mb-2 rounded-full border-primary/30 text-primary">
                 Simple Process
               </Badge>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How Crescent works</h2>
@@ -312,7 +313,7 @@ export default async function HomePage({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <Card className="rounded-2xl border-border/80 bg-card shadow-xs">
                 <CardHeader>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-pink-500/10 text-pink-600 dark:text-pink-400 mb-2">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary mb-2">
                     <Search className="h-5 w-5" />
                   </div>
                   <CardTitle className="text-lg">1. Choose a Service</CardTitle>

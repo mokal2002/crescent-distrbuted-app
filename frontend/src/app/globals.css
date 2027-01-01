@@ -3,52 +3,52 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  --background: #f9f9fa;
+  --foreground: #191c1d;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #191c1d;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #7c3aed;
+  --popover-foreground: #191c1d;
+  --primary: #003441;
   --primary-foreground: #ffffff;
-  --secondary: #eff6ff;
-  --secondary-foreground: #1d4ed8;
-  --muted: #f8fafc;
-  --muted-foreground: #64748b;
-  --accent: #fdf2f8;
-  --accent-foreground: #be185d;
-  --destructive: #dc2626;
+  --secondary: #cfe3eb;
+  --secondary-foreground: #151d20;
+  --muted: #f3f4f5;
+  --muted-foreground: #40484b;
+  --accent: #ffeee0;
+  --accent-foreground: #492901;
+  --destructive: #ba1a1a;
   --destructive-foreground: #ffffff;
-  --success: #059669;
-  --warning: #d97706;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #7c3aed;
+  --success: #14532d;
+  --warning: #78350f;
+  --border: #c0c8cb;
+  --input: #c0c8cb;
+  --ring: #0f4c5c;
   --radius: 0.75rem;
 }
 
 .dark {
-  --background: #0b0b14;
-  --foreground: #f8fafc;
-  --card: #131322;
-  --card-foreground: #f8fafc;
-  --popover: #131322;
-  --popover-foreground: #f8fafc;
-  --primary: #c084fc;
-  --primary-foreground: #0b0b14;
-  --secondary: #172554;
-  --secondary-foreground: #93c5fd;
-  --muted: #181828;
-  --muted-foreground: #94a3b8;
-  --accent: #4a0e32;
-  --accent-foreground: #f9a8d4;
-  --destructive: #f87171;
-  --destructive-foreground: #0b0b14;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --border: #26263a;
-  --input: #26263a;
-  --ring: #c084fc;
+  --background: #111415;
+  --foreground: #f0f1f2;
+  --card: #191c1d;
+  --card-foreground: #f0f1f2;
+  --popover: #191c1d;
+  --popover-foreground: #f0f1f2;
+  --primary: #9acee1;
+  --primary-foreground: #003542;
+  --secondary: #394c53;
+  --secondary-foreground: #e0f4fd;
+  --muted: #1e2325;
+  --muted-foreground: #9ca3af;
+  --accent: #623d13;
+  --accent-foreground: #ffeee0;
+  --destructive: #ffb4ab;
+  --destructive-foreground: #690005;
+  --success: #86efac;
+  --warning: #fcd34d;
+  --border: #2e3436;
+  --input: #2e3436;
+  --ring: #9acee1;
 }
 
 @theme inline {
@@ -78,7 +78,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
