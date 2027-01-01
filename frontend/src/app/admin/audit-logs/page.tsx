@@ -85,7 +85,7 @@ export default function AdminAuditLogsPage() {
             />
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 md:hidden">
+              <div className="grid grid-cols-1 gap-3 lg:hidden">
                 {logs.map((l) => (
                   <div key={l.id} className="rounded-xl border border-border/80 p-3.5 space-y-2 bg-card">
                     <div className="flex items-start justify-between gap-2">
@@ -108,30 +108,30 @@ export default function AdminAuditLogsPage() {
                 ))}
               </div>
 
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden lg:block overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Timestamp</TableHead>
                       <TableHead>Admin</TableHead>
                       <TableHead>Action</TableHead>
-                      <TableHead>Entity</TableHead>
-                      <TableHead>Reason / Notes</TableHead>
+                      <TableHead className="hidden 2xl:table-cell">Entity</TableHead>
+                      <TableHead className="hidden 2xl:table-cell">Reason / Notes</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {logs.map((l) => (
                       <TableRow key={l.id}>
-                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        <TableCell className="text-xs text-muted-foreground">
                           {formatDate(l.createdAt, true)}
                         </TableCell>
                         <TableCell className="text-xs font-medium">{l.admin.name}</TableCell>
-                        <TableCell className="font-mono text-xs">{l.action}</TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell className="font-mono text-xs break-all max-w-[200px]">{l.action}</TableCell>
+                        <TableCell className="hidden 2xl:table-cell text-xs">
                           {l.entityType} {l.entityId ? `(${l.entityId.slice(0, 8)}...)` : ""}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
+                        <TableCell className="hidden 2xl:table-cell text-xs text-muted-foreground max-w-[180px] truncate">
                           {l.reason || "—"}
                         </TableCell>
                         <TableCell>

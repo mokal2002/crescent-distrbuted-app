@@ -213,8 +213,8 @@ export default function AdminRolesPage() {
                 <p className="text-xs text-muted-foreground py-4 text-center">No privileged accounts found.</p>
               ) : (
                 <>
-                  {/* Mobile cards */}
-                  <div className="grid grid-cols-1 gap-3 md:hidden">
+                  {/* Mobile & tablet cards */}
+                  <div className="grid grid-cols-1 gap-3 lg:hidden">
                     {privilegedUsers.map((u) => (
                       <div key={u.id} className="rounded-xl border border-border/80 p-3.5 space-y-2.5 bg-card">
                         <div className="flex items-start justify-between gap-2">
@@ -247,30 +247,31 @@ export default function AdminRolesPage() {
                   </div>
 
                   {/* Desktop table */}
-                  <div className="hidden md:block overflow-x-auto">
+                  <div className="hidden lg:block overflow-x-auto">
                     <Table>
                       <TableHeader>
                         <TableRow>
                           <TableHead>Administrator</TableHead>
-                          <TableHead>Email</TableHead>
                           <TableHead>Role</TableHead>
                           <TableHead>Status</TableHead>
-                          <TableHead>Joined</TableHead>
+                          <TableHead className="hidden xl:table-cell">Joined</TableHead>
                           <TableHead className="text-right">Security Action</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {privilegedUsers.map((u) => (
                           <TableRow key={u.id}>
-                            <TableCell className="font-medium text-sm">
-                              {u.name}
-                              {u.id === currentUserId && (
-                                <Badge variant="outline" className="ml-2 text-[10px]">
-                                  You
-                                </Badge>
-                              )}
+                            <TableCell className="font-medium text-sm max-w-[220px]">
+                              <div className="truncate">
+                                {u.name}
+                                {u.id === currentUserId && (
+                                  <Badge variant="outline" className="ml-2 text-[10px]">
+                                    You
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="text-xs text-muted-foreground font-normal truncate">{u.email}</div>
                             </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">{u.email}</TableCell>
                             <TableCell>
                               <Badge variant={u.role === "SUPER_ADMIN" ? "default" : "secondary"} className="text-[10px]">
                                 {u.role}
@@ -281,8 +282,10 @@ export default function AdminRolesPage() {
                                 {u.isActive ? "Active" : "Suspended"}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">{formatDate(u.createdAt)}</TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="hidden xl:table-cell text-xs text-muted-foreground whitespace-nowrap">
+                              {formatDate(u.createdAt)}
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap">
                               {isSuperAdmin ? (
                                 u.id === currentUserId ? (
                                   <Button size="sm" variant="ghost" asChild className="h-8 text-xs">

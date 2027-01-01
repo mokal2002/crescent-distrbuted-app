@@ -364,8 +364,8 @@ export default function AdminSystemOperationsPage() {
             <p className="text-sm text-muted-foreground py-8 text-center">No outbox events match this filter.</p>
           ) : (
             <>
-              {/* Mobile cards */}
-              <div className="grid grid-cols-1 gap-3 md:hidden">
+              {/* Mobile & tablet cards */}
+              <div className="grid grid-cols-1 gap-3 lg:hidden">
                 {outboxItems.map((item) => (
                   <div key={item.id} className="rounded-xl border border-border/80 p-3.5 space-y-2 bg-card">
                     <div className="flex items-start justify-between gap-2">
@@ -405,7 +405,7 @@ export default function AdminSystemOperationsPage() {
               </div>
 
               {/* Desktop table */}
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden lg:block overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -413,15 +413,15 @@ export default function AdminSystemOperationsPage() {
                       <TableHead>Channel</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Attempts</TableHead>
-                      <TableHead>Last Error</TableHead>
-                      <TableHead>Created</TableHead>
+                      <TableHead className="hidden xl:table-cell">Last Error</TableHead>
+                      <TableHead className="hidden xl:table-cell">Created</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {outboxItems.map((item) => (
                       <TableRow key={item.id}>
-                        <TableCell className="font-mono text-xs font-medium">{item.eventType}</TableCell>
+                        <TableCell className="font-mono text-xs font-medium break-all max-w-[180px]">{item.eventType}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">{item.notificationType}</TableCell>
                         <TableCell>
                           <Badge
@@ -434,10 +434,10 @@ export default function AdminSystemOperationsPage() {
                         <TableCell className="text-xs tabular-nums">
                           {item.attemptCount}/{item.maxAttempts}
                         </TableCell>
-                        <TableCell className="text-xs text-destructive max-w-xs truncate">
+                        <TableCell className="hidden xl:table-cell text-xs text-destructive max-w-xs truncate">
                           {item.lastError || "—"}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
+                        <TableCell className="hidden xl:table-cell text-xs text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
                         <TableCell className="text-right">
                           {(item.status === "DEAD" || item.status === "RETRY") && (
                             <Button
