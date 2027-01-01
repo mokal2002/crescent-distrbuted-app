@@ -136,7 +136,7 @@ export function SessionsManagerCard() {
         <CardTitle className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-primary" /> Active Sessions
         </CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -180,11 +180,11 @@ export function SessionsManagerCard() {
                   key={s.id}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5"
                 >
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 rounded-lg bg-muted p-2 text-muted-foreground">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <div className="mt-0.5 rounded-lg bg-muted p-2 text-muted-foreground shrink-0">
                       <Icon className="h-4 w-4" />
                     </div>
-                    <div className="space-y-0.5">
+                    <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-medium">{device.label}</span>
                         {s.isCurrent && (
@@ -193,7 +193,7 @@ export function SessionsManagerCard() {
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground break-words">
                         Last active: {new Date(s.lastSeenAt).toLocaleString()}
                         {s.ipAddress ? ` · Network: ${s.ipAddress}` : ""}
                       </p>

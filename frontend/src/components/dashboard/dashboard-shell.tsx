@@ -22,6 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BookingsPanel } from "./bookings-panel";
 import { ProviderOverviewPanel } from "./provider-overview-panel";
 import { ServiceAreasPanel } from "./service-areas-panel";
+import { StaffOverviewPanel } from "./staff-overview-panel";
+import { StaffSchedulePanel } from "./staff-schedule-panel";
 import { ServicesPanel } from "./services-panel";
 import { StaffPanel } from "./staff-panel";
 import { AvailabilityPanel } from "./availability-panel";
@@ -59,7 +61,8 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
   const searchParams = useSearchParams();
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
   const isProvider = user.role === "PROVIDER";
-  const activeTab = searchParams.get("tab") || (isAdmin ? "admin" : isProvider ? "overview" : "bookings");
+  const isStaff = user.role === "STAFF";
+  const activeTab = searchParams.get("tab") || (isAdmin ? "admin" : isProvider || isStaff ? "overview" : "bookings");
 
   const navigateTab = (next: string) =>
     router.replace(`/dashboard?tab=${encodeURIComponent(next)}`, { scroll: false });
@@ -99,7 +102,7 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
                 <span>Admin Overview</span>
               </TabsTrigger>
             )}
-            {isProvider && (
+            {(isProvider || isStaff) && (
               <TabsTrigger value="overview" className={triggerClass}>
                 <LayoutDashboard className="h-4 w-4 shrink-0" />
                 <span>Overview</span>
@@ -141,6 +144,12 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
                 <span>Wallet &amp; Payouts</span>
               </TabsTrigger>
             )}
+            {isStaff && (
+              <TabsTrigger value="schedule" className={triggerClass}>
+                <CalendarDays className="h-4 w-4 shrink-0" />
+                <span>My Schedule</span>
+              </TabsTrigger>
+            )}
             <TabsTrigger value="messages" className={triggerClass}>
               <MessageSquare className="h-4 w-4 shrink-0" />
               <span>Messages</span>
@@ -149,10 +158,12 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
               <Bell className="h-4 w-4 shrink-0" />
               <span>Notifications</span>
             </TabsTrigger>
-            <TabsTrigger value="favorites" className={triggerClass}>
-              <Heart className="h-4 w-4 shrink-0" />
-              <span>Favorites</span>
-            </TabsTrigger>
+            {!isStaff && (
+              <TabsTrigger value="favorites" className={triggerClass}>
+                <Heart className="h-4 w-4 shrink-0" />
+                <span>Favorites</span>
+              </TabsTrigger>
+            )}
             <TabsTrigger value="profile" className={triggerClass}>
               <Settings className="h-4 w-4 shrink-0" />
               <span>Profile &amp; Settings</span>
@@ -205,6 +216,17 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
             <TabsContent value="overview" className="mt-0">
               <ProviderOverviewPanel user={user} onNavigateTab={navigateTab} />
             </TabsContent>
+          )}
+
+          {isStaff && (
+            <>
+              <TabsContent value="overview" className="mt-0">
+                <StaffOverviewPanel userName={user.name} onNavigateTab={navigateTab} />
+              </TabsContent>
+              <TabsContent value="schedule" className="mt-0">
+                <StaffSchedulePanel />
+              </TabsContent>
+            </>
           )}
 
           <TabsContent value="bookings" className="mt-0">

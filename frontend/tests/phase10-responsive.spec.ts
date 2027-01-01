@@ -51,6 +51,7 @@ test.describe("Phase 10: Complete Mobile-First Responsive Suite (9 Viewports)", 
   test("Customer, Provider, Staff, and Admin dashboards are responsive at 320px, 768px, and 1440px", async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const checkVps = [
       { name: "small-mobile-320", width: 320, height: 720 },
       { name: "tablet-768", width: 768, height: 1024 },
@@ -95,11 +96,13 @@ test.describe("Phase 10: Complete Mobile-First Responsive Suite (9 Viewports)", 
     await loginAs("s1@crescent.test");
     for (const vp of checkVps) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto("/dashboard?tab=bookings", { waitUntil: "networkidle" });
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth
-      );
-      expect(overflow, `Staff dashboard overflow at ${vp.name}`).toBe(false);
+      for (const tab of ["overview", "bookings", "schedule", "notifications", "profile"]) {
+        await page.goto(`/dashboard?tab=${tab}`, { waitUntil: "networkidle" });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth
+        );
+        expect(overflow, `Staff ${tab} overflow at ${vp.name}`).toBe(false);
+      }
     }
 
     // Admin

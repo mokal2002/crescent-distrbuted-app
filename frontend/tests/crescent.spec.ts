@@ -205,9 +205,19 @@ test.describe("Crescent Full Interactive Workflows", () => {
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/\/dashboard/);
 
+    // Default Staff landing page is Overview
+    await expect(page.getByText("Today's Assignments")).toBeVisible();
+    await expect(page.getByText("Pending Offers")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Bookings" }).click();
     await expect(page.getByText("Assigned Jobs")).toBeVisible();
+
+    await page.getByRole("tab", { name: "My Schedule" }).click();
+    await expect(page.getByText("Weekly Schedule")).toBeVisible();
+
     await expect(page.getByRole("tab", { name: "Admin Overview" })).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "Wallet & Payouts" })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Services" })).toHaveCount(0);
   });
 
   test("Non-admin user cannot access /admin control panel", async ({ page }) => {
