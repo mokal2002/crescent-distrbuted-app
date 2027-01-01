@@ -269,9 +269,17 @@ export function AdminShell({
     return matches.slice(0, 8);
   }, [query, user.role]);
 
+  const isSuperAdmin = user.role === "SUPER_ADMIN";
+
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-clip">
-      <div className="app-shell-container min-h-screen flex lg:border-x lg:border-border/60">
+      <div
+        className={
+          isSuperAdmin
+            ? "w-full max-w-none m-0 min-h-screen flex"
+            : "app-shell-container min-h-screen flex lg:border-x lg:border-border/60"
+        }
+      >
         {/* Desktop Sidebar */}
         <aside className="hidden lg:block w-64 shrink-0 border-r border-border/80 bg-card sticky top-0 h-screen">
           <SidebarContent pathname={pathname} role={user.role} />
@@ -279,7 +287,12 @@ export function AdminShell({
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-30 h-16 border-b border-border/80 bg-card/90 backdrop-blur-md px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <header
+            className={cn(
+              "sticky top-0 z-30 h-16 border-b border-border/80 bg-card/90 backdrop-blur-md flex items-center justify-between gap-2 sm:gap-4",
+              isSuperAdmin ? "px-4 md:px-5 xl:px-6" : "px-4 md:px-6"
+            )}
+          >
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-md">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -365,7 +378,14 @@ export function AdminShell({
             })}
           </nav>
 
-          <main className="flex-1 px-4 pt-5 pb-24 md:p-6 lg:p-8 w-full min-w-0 space-y-6">
+          <main
+            className={cn(
+              "flex-1 pb-24 w-full min-w-0 space-y-6",
+              isSuperAdmin
+                ? "px-4 pt-5 md:px-5 md:py-6 xl:px-6"
+                : "px-4 pt-5 md:p-6 lg:p-8"
+            )}
+          >
             {children}
           </main>
 

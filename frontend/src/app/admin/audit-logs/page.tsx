@@ -115,8 +115,8 @@ export default function AdminAuditLogsPage() {
                       <TableHead>Timestamp</TableHead>
                       <TableHead>Admin</TableHead>
                       <TableHead>Action</TableHead>
-                      <TableHead className="hidden 2xl:table-cell">Entity</TableHead>
-                      <TableHead className="hidden 2xl:table-cell">Reason / Notes</TableHead>
+                      <TableHead>Entity</TableHead>
+                      <TableHead>Reason / Notes</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -128,10 +128,10 @@ export default function AdminAuditLogsPage() {
                         </TableCell>
                         <TableCell className="text-xs font-medium">{l.admin.name}</TableCell>
                         <TableCell className="font-mono text-xs break-all max-w-[200px]">{l.action}</TableCell>
-                        <TableCell className="hidden 2xl:table-cell text-xs">
+                        <TableCell className="text-xs">
                           {l.entityType} {l.entityId ? `(${l.entityId.slice(0, 8)}...)` : ""}
                         </TableCell>
-                        <TableCell className="hidden 2xl:table-cell text-xs text-muted-foreground max-w-[180px] truncate">
+                        <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                           {l.reason || "—"}
                         </TableCell>
                         <TableCell>

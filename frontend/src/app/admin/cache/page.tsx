@@ -413,8 +413,8 @@ export default function AdminSystemOperationsPage() {
                       <TableHead>Channel</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Attempts</TableHead>
-                      <TableHead className="hidden xl:table-cell">Last Error</TableHead>
-                      <TableHead className="hidden xl:table-cell">Created</TableHead>
+                      <TableHead>Last Error</TableHead>
+                      <TableHead>Created</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -434,10 +434,10 @@ export default function AdminSystemOperationsPage() {
                         <TableCell className="text-xs tabular-nums">
                           {item.attemptCount}/{item.maxAttempts}
                         </TableCell>
-                        <TableCell className="hidden xl:table-cell text-xs text-destructive max-w-xs truncate">
+                        <TableCell className="text-xs text-destructive max-w-xs truncate">
                           {item.lastError || "—"}
                         </TableCell>
-                        <TableCell className="hidden xl:table-cell text-xs text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{formatDate(item.createdAt)}</TableCell>
                         <TableCell className="text-right">
                           {(item.status === "DEAD" || item.status === "RETRY") && (
                             <Button

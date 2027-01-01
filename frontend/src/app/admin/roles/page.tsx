@@ -252,26 +252,25 @@ export default function AdminRolesPage() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Administrator</TableHead>
+                          <TableHead>Email</TableHead>
                           <TableHead>Role</TableHead>
                           <TableHead>Status</TableHead>
-                          <TableHead className="hidden xl:table-cell">Joined</TableHead>
+                          <TableHead>Joined</TableHead>
                           <TableHead className="text-right">Security Action</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {privilegedUsers.map((u) => (
                           <TableRow key={u.id}>
-                            <TableCell className="font-medium text-sm max-w-[220px]">
-                              <div className="truncate">
-                                {u.name}
-                                {u.id === currentUserId && (
-                                  <Badge variant="outline" className="ml-2 text-[10px]">
-                                    You
-                                  </Badge>
-                                )}
-                              </div>
-                              <div className="text-xs text-muted-foreground font-normal truncate">{u.email}</div>
+                            <TableCell className="font-medium text-sm">
+                              {u.name}
+                              {u.id === currentUserId && (
+                                <Badge variant="outline" className="ml-2 text-[10px]">
+                                  You
+                                </Badge>
+                              )}
                             </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{u.email}</TableCell>
                             <TableCell>
                               <Badge variant={u.role === "SUPER_ADMIN" ? "default" : "secondary"} className="text-[10px]">
                                 {u.role}
@@ -282,7 +281,7 @@ export default function AdminRolesPage() {
                                 {u.isActive ? "Active" : "Suspended"}
                               </Badge>
                             </TableCell>
-                            <TableCell className="hidden xl:table-cell text-xs text-muted-foreground whitespace-nowrap">
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                               {formatDate(u.createdAt)}
                             </TableCell>
                             <TableCell className="text-right whitespace-nowrap">
