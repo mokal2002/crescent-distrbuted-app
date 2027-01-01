@@ -16,6 +16,10 @@ import {
   RotateCcw,
   ArrowRight,
   UserPlus,
+  Activity,
+  KeyRound,
+  Settings,
+  Database,
 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { StatCard } from "@/components/cards/stat-card";
@@ -96,6 +100,8 @@ export default function SuperAdminOverviewPage() {
   const [recentLogs, setRecentLogs] = useState<
     Array<{ id: string; action: string; entity: string | null; createdAt: string; actor?: { name?: string | null } | null }>
   >([]);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [platformHealth, setPlatformHealth] = useState<{ status: string; activeSessions?: number; outboxPending?: number; outboxDead?: number } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -104,10 +110,26 @@ export default function SuperAdminOverviewPage() {
       Promise.all([
         fetch(`/api/admin/overview?range=${range}`).then((r) => (r.ok ? r.json() : null)),
         fetch("/api/admin/audit-logs?limit=4").then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)),
       ])
-        .then(([ov, logs]) => {
+        .then(async ([ov, logs, me]) => {
           setData(ov);
           setRecentLogs((logs?.logs || []).slice(0, 4));
+          const superAdmin = me?.user?.role === "SUPER_ADMIN";
+          setIsSuperAdmin(superAdmin);
+          if (superAdmin) {
+            const [healthRes, sessRes, outboxRes] = await Promise.all([
+              fetch("/api/health").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+              fetch("/api/admin/system?kind=sessions").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+              fetch("/api/admin/outbox").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            ]);
+            setPlatformHealth({
+              status: healthRes?.status || (healthRes?.ok ? "ok" : "unknown"),
+              activeSessions: sessRes?.activeCount,
+              outboxPending: (outboxRes?.counts?.PENDING ?? 0) + (outboxRes?.counts?.RETRY ?? 0),
+              outboxDead: outboxRes?.counts?.DEAD ?? 0,
+            });
+          }
         })
         .finally(() => setLoading(false));
     }, 0);
@@ -154,6 +176,60 @@ export default function SuperAdminOverviewPage() {
         </div>
       ) : (
         <>
+          {isSuperAdmin && (
+            <Card className="rounded-2xl border-primary/25 bg-primary/5 shadow-xs">
+              <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="default" className="text-[11px] font-semibold">
+                      SUPER ADMIN
+                    </Badge>
+                    <Badge variant="outline" className="text-[11px] gap-1 bg-background/80">
+                      <Activity className="h-3 w-3 text-emerald-600" />
+                      API {platformHealth?.status === "ok" ? "Healthy" : platformHealth?.status || "Checked"}
+                    </Badge>
+                    {typeof platformHealth?.activeSessions === "number" && (
+                      <Badge variant="outline" className="text-[11px] bg-background/80">
+                        {platformHealth.activeSessions} Active Sessions
+                      </Badge>
+                    )}
+                    {typeof platformHealth?.outboxPending === "number" && (
+                      <Badge
+                        variant={platformHealth.outboxDead ? "destructive" : "outline"}
+                        className="text-[11px] bg-background/80"
+                      >
+                        Outbox: {platformHealth.outboxPending} pending / {platformHealth.outboxDead ?? 0} dead
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Exclusive Super Admin controls for RBAC permissions, 2FA resets, global commission rates, and system operations.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button size="sm" variant="outline" asChild className="h-8 text-xs">
+                    <Link href="/admin/roles">
+                      <KeyRound className="h-3.5 w-3.5 mr-1.5" />
+                      Roles & 2FA
+                    </Link>
+                  </Button>
+                  <Button size="sm" variant="outline" asChild className="h-8 text-xs">
+                    <Link href="/admin/website-settings">
+                      <Settings className="h-3.5 w-3.5 mr-1.5" />
+                      Platform Settings
+                    </Link>
+                  </Button>
+                  <Button size="sm" variant="outline" asChild className="h-8 text-xs">
+                    <Link href="/admin/cache">
+                      <Database className="h-3.5 w-3.5 mr-1.5" />
+                      System & Outbox
+                    </Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Primary Financial & Marketplace KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4">
             <StatCard

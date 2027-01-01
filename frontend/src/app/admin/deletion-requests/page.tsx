@@ -88,55 +88,99 @@ export default function AdminDeletionRequestsPage() {
               description="User-submitted account closure requests will appear here."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>User</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Reason</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Requested</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {requests.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="text-xs font-medium">
-                        {r.user.name} ({r.user.email})
-                      </TableCell>
-                      <TableCell className="text-xs">{r.user.role}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{r.reason || "—"}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{r.status}</Badge>
-                      </TableCell>
-                      <TableCell className="text-xs">{formatDate(r.createdAt)}</TableCell>
-                      <TableCell className="text-right space-x-2">
-                        {r.status === "PENDING" && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => setTarget({ id: r.id, status: "COMPLETED" })}
-                            >
-                              Deactivate Account
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setTarget({ id: r.id, status: "REJECTED" })}
-                            >
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                      </TableCell>
+            <>
+              <div className="grid grid-cols-1 gap-3 md:hidden">
+                {requests.map((r) => (
+                  <div key={r.id} className="rounded-xl border border-border/80 p-3.5 space-y-2.5 bg-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate">{r.user.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {r.user.email} • {r.user.role}
+                        </p>
+                      </div>
+                      <Badge variant="secondary" className="text-[10px] shrink-0">
+                        {r.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{r.reason || "No reason provided"}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                      <span className="text-[11px] text-muted-foreground">{formatDate(r.createdAt)}</span>
+                      {r.status === "PENDING" && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="h-8 text-xs"
+                            onClick={() => setTarget({ id: r.id, status: "COMPLETED" })}
+                          >
+                            Deactivate
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs"
+                            onClick={() => setTarget({ id: r.id, status: "REJECTED" })}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>User</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Reason</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Requested</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {requests.map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell className="text-xs font-medium">
+                          {r.user.name} ({r.user.email})
+                        </TableCell>
+                        <TableCell className="text-xs">{r.user.role}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{r.reason || "—"}</TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{r.status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-xs">{formatDate(r.createdAt)}</TableCell>
+                        <TableCell className="text-right space-x-2">
+                          {r.status === "PENDING" && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => setTarget({ id: r.id, status: "COMPLETED" })}
+                              >
+                                Deactivate Account
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setTarget({ id: r.id, status: "REJECTED" })}
+                              >
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

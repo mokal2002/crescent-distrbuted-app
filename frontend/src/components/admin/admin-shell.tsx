@@ -72,6 +72,20 @@ const CORE_ADMIN_TABS = [
   },
 ];
 
+const SUPER_ADMIN_TABS = [
+  { label: "Roles & 2FA", href: "/admin/roles", match: (p: string) => p.startsWith("/admin/roles") },
+  {
+    label: "Platform Settings",
+    href: "/admin/website-settings",
+    match: (p: string) => p.startsWith("/admin/website-settings"),
+  },
+  {
+    label: "System & Outbox",
+    href: "/admin/cache",
+    match: (p: string) => p.startsWith("/admin/cache"),
+  },
+];
+
 const MOBILE_ADMIN_TABS = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, match: (p: string) => p === "/admin" },
   {
@@ -332,7 +346,7 @@ export function AdminShell({
             aria-label="Admin sections"
             className="hidden md:flex lg:hidden items-center gap-1.5 overflow-x-auto border-b border-border/80 bg-card px-6 py-2.5"
           >
-            {CORE_ADMIN_TABS.map((tab) => {
+            {(user.role === "SUPER_ADMIN" ? [...CORE_ADMIN_TABS, ...SUPER_ADMIN_TABS] : CORE_ADMIN_TABS).map((tab) => {
               const active = tab.match(pathname);
               return (
                 <Link

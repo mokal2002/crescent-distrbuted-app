@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, ShieldCheck } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,9 @@ export function UsersManager({
   const [role, setRole] = useState(roleFilter || "");
   const [verifiedFilter, setVerifiedFilter] = useState<"ALL" | "VERIFIED" | "PENDING">("ALL");
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
+  const [resetting2fa, setResetting2fa] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -54,7 +58,10 @@ export function UsersManager({
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setIsSuperAdmin(d?.user?.role === "SUPER_ADMIN"))
+      .then((d) => {
+        setIsSuperAdmin(d?.user?.role === "SUPER_ADMIN");
+        setCurrentUserId(d?.user?.id || null);
+      })
       .catch(() => {});
   }, []);
 
@@ -137,6 +144,12 @@ export function UsersManager({
                   { label: "Customer", value: "CUSTOMER" },
                   { label: "Provider", value: "PROVIDER" },
                   { label: "Staff", value: "STAFF" },
+                  ...(isSuperAdmin
+                    ? [
+                        { label: "Admin", value: "ADMIN" },
+                        { label: "Super Admin", value: "SUPER_ADMIN" },
+                      ]
+                    : []),
                 ].map((opt) => (
                   <button
                     key={opt.value || "all"}
@@ -358,6 +371,15 @@ export function UsersManager({
                                 </Button>
                               </>
                             )}
+                            {isSuperAdmin && (u.role === "ADMIN" || u.role === "SUPER_ADMIN") && u.id !== currentUserId && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setResetTarget(u)}
+                              >
+                                Reset 2FA
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"
@@ -398,6 +420,38 @@ export function UsersManager({
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(resetTarget)}
+        onOpenChange={(open) => !open && setResetTarget(null)}
+        title="Reset Administrator 2FA"
+        description={
+          resetTarget
+            ? `Clear TOTP 2FA and revoke active sessions for ${resetTarget.email}?`
+            : ""
+        }
+        confirmLabel="Reset 2FA"
+        destructive
+        loading={resetting2fa}
+        onConfirm={async () => {
+          if (!resetTarget) return;
+          setResetting2fa(true);
+          try {
+            const res = await fetch(`/api/admin/users/${resetTarget.id}/reset-2fa`, {
+              method: "POST",
+            });
+            const d = await res.json().catch(() => ({}));
+            if (res.ok) {
+              toast.success(`2FA reset for ${resetTarget.email}`);
+              setResetTarget(null);
+            } else {
+              toast.error(d.error || "Failed to reset 2FA");
+            }
+          } finally {
+            setResetting2fa(false);
+          }
+        }}
+      />
     </div>
   );
 }

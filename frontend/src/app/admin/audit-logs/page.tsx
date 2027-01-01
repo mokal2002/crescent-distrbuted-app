@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Shield } from "lucide-react";
+import Link from "next/link";
+import { KeyRound, Shield, UserX } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { EmptyStateCard } from "@/components/cards/empty-state-card";
 import { Card, CardContent } from "@/components/ui/card";
@@ -54,6 +55,22 @@ export default function AdminAuditLogsPage() {
         title="Admin Audit Logs"
         description="Immutable trail of privileged Super Admin actions, approvals, and financial updates."
         breadcrumbs={[{ label: "Overview", href: "/admin" }, { label: "Audit Logs" }]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/admin/account-settings">
+                <KeyRound className="h-3.5 w-3.5 mr-1.5" />
+                2FA & Sessions
+              </Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/admin/deletion-requests">
+                <UserX className="h-3.5 w-3.5 mr-1.5" />
+                Deletion Requests
+              </Link>
+            </Button>
+          </div>
+        }
       />
 
       <Card className="rounded-2xl border-border/80 shadow-xs">
@@ -68,7 +85,30 @@ export default function AdminAuditLogsPage() {
             />
           ) : (
             <div className="space-y-4">
-              <div className="overflow-x-auto">
+              <div className="grid grid-cols-1 gap-3 md:hidden">
+                {logs.map((l) => (
+                  <div key={l.id} className="rounded-xl border border-border/80 p-3.5 space-y-2 bg-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-semibold truncate">{l.action}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {l.admin.name} • {l.entityType}
+                          {l.entityId ? ` (${l.entityId.slice(0, 8)}...)` : ""}
+                        </p>
+                      </div>
+                      <Badge variant={l.status === "SUCCESS" ? "secondary" : "destructive"} className="text-[10px] shrink-0">
+                        {l.status}
+                      </Badge>
+                    </div>
+                    {l.reason && <p className="text-xs text-muted-foreground">{l.reason}</p>}
+                    <p className="text-[11px] text-muted-foreground pt-1 border-t border-border/60">
+                      {formatDate(l.createdAt, true)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
