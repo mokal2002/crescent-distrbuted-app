@@ -61,7 +61,7 @@ export default function AdminPayoutSettingsPage() {
         breadcrumbs={[{ label: "Finance & Reports" }, { label: "Payout Settings" }]}
       />
 
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-2xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-6">
           <form onSubmit={save} className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

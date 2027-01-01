@@ -42,7 +42,7 @@ export default function AdminBlogCategoriesPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader title="Blog Categories" description="Organize marketplace blog articles." breadcrumbs={[{ label: "Reviews & Content" }, { label: "Blog Categories" }]} />
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-2xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-5 space-y-4">
           <form onSubmit={add} className="flex gap-2"><Input required placeholder="New blog category" value={name} onChange={(e) => setName(e.target.value)} /><Button type="submit"><Plus className="h-4 w-4 mr-1" /> Add</Button></form>
           <Table>

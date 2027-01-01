@@ -86,7 +86,7 @@ export default function AdminAddServicePage() {
         ]}
       />
 
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-3xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-6">
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-1.5">

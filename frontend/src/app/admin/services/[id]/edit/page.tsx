@@ -86,7 +86,7 @@ export default function AdminEditServicePage() {
         ]}
       />
 
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-3xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-6">
           {loading ? (
             <p className="text-sm text-muted-foreground py-8 text-center">Loading service...</p>

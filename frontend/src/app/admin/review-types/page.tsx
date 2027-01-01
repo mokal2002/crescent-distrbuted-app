@@ -61,7 +61,7 @@ export default function AdminReviewTypesPage() {
         description="Configure review criteria labels (e.g. Punctuality, Quality, Communication)."
         breadcrumbs={[{ label: "Reviews & Content" }, { label: "Review Types" }]}
       />
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-2xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-5 space-y-4">
           <form onSubmit={add} className="flex gap-2">
             <Input required placeholder="e.g. Value for Money" value={name} onChange={(e) => setName(e.target.value)} />

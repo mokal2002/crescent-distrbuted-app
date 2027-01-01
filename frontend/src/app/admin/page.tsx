@@ -231,7 +231,7 @@ export default function SuperAdminOverviewPage() {
           )}
 
           {/* Primary Financial & Marketplace KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard
               label="Gross Marketplace Sales"
               value={formatCurrency(m?.grossRevenue ?? 0)}
@@ -257,7 +257,7 @@ export default function SuperAdminOverviewPage() {
           </div>
 
           {/* Secondary Operational KPIs */}
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-4">
             <StatCard label="Customers" value={m?.totalCustomers ?? 0} icon={<Users className="h-4 w-4" />} />
             <StatCard
               label="Active Providers"

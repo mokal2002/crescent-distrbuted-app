@@ -52,7 +52,7 @@ export default function AdminAccountSettingsPage() {
         description="Update your Super Admin profile and contact details."
         breadcrumbs={[{ label: "Website & System" }, { label: "Account Settings" }]}
       />
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-6">
           <form onSubmit={save} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -67,7 +67,7 @@ export default function AdminAccountSettingsPage() {
           </form>
         </CardContent>
       </Card>
-      <div className="max-w-2xl space-y-6">
+      <div className="w-full space-y-6">
         <TotpManagerCard />
         <SessionsManagerCard />
       </div>

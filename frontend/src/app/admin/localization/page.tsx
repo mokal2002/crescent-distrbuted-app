@@ -49,7 +49,7 @@ export default function AdminLocalizationPage() {
         description="Configure default country, display currency, timezone, and date formatting."
         breadcrumbs={[{ label: "Locations & Locale" }, { label: "Localization" }]}
       />
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-2xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-6">
           <form onSubmit={save} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -76,7 +76,7 @@ export default function AdminServiceSettingsPage() {
         breadcrumbs={[{ label: "Marketplace" }, { label: "Service Settings" }]}
       />
 
-      <Card className="rounded-2xl border-border/80 shadow-xs max-w-2xl">
+      <Card className="rounded-2xl border-border/80 shadow-xs w-full">
         <CardContent className="p-6">
           <form onSubmit={save} className="space-y-5">
             <div className="flex items-center justify-between gap-4 border-b border-border/60 pb-4">
