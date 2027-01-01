@@ -49,7 +49,7 @@ interface DashboardUser {
 }
 
 const triggerClass =
-  "shrink-0 lg:w-full lg:justify-start gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-[state=active]:!bg-primary data-[state=active]:!text-primary-foreground data-[state=active]:shadow-xs transition-none";
+  "whitespace-nowrap shrink-0 min-h-11 lg:min-h-0 lg:w-full lg:justify-start gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground data-[state=active]:!bg-primary data-[state=active]:!text-primary-foreground data-[state=active]:shadow-xs transition-none";
 
 export function DashboardShell({ user }: { user: DashboardUser }) {
   const router = useRouter();
@@ -85,7 +85,7 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
             </div>
           </div>
 
-          <TabsList className="flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible h-auto w-full bg-transparent p-2.5 gap-1 justify-start">
+          <TabsList className="flex flex-row lg:flex-col overflow-x-auto lg:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden h-auto w-full bg-transparent p-2.5 gap-1 justify-start">
             {isAdmin && (
               <TabsTrigger value="admin" className={triggerClass}>
                 <LayoutDashboard className="h-4 w-4 shrink-0" />

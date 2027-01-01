@@ -186,7 +186,7 @@ export default async function ServicesPage({
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="f-min" className="text-xs text-muted-foreground">
                         Min Price
@@ -239,7 +239,7 @@ export default async function ServicesPage({
           </aside>
 
           {/* Results Grid */}
-          <div className="lg:col-span-3 space-y-6">
+          <div className="lg:col-span-3 space-y-6 min-w-0">
             {!hasLocationSelected && deliveryType !== "REMOTE" && (
               <Card className="border-amber-500/30 bg-amber-500/5 rounded-2xl">
                 <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -291,7 +291,7 @@ export default async function ServicesPage({
             )}
 
             {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 pt-4">
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
                   const sp = new URLSearchParams();
                   if (q) sp.set("q", q);

@@ -54,7 +54,7 @@ export function LocationSelector({
         size="sm"
         data-testid="location-selector-trigger"
         onClick={() => setPickerOpen(true)}
-        className="h-9 rounded-full border-border/80 bg-background/80 hover:bg-muted/70 gap-1.5 text-left px-2.5 sm:px-3 max-w-[180px] sm:max-w-[260px]"
+        className="h-10 sm:h-9 rounded-full border-border/80 bg-background/80 hover:bg-muted/70 gap-1.5 text-left px-2 sm:px-3 max-w-[120px] min-[375px]:max-w-[160px] sm:max-w-[260px]"
       >
         <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
         <div className="min-w-0 flex-1 leading-tight">

@@ -274,7 +274,7 @@ export function BookingWidget({
                 <span>Provider is on holiday on {date}. Please select another date.</span>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
               {slotStates.map((s) => (
                 <button
                   key={s.timeSlot}
@@ -282,7 +282,7 @@ export function BookingWidget({
                   disabled={!s.available}
                   title={s.reason || ""}
                   onClick={() => setTimeSlot(s.timeSlot)}
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors text-left ${
+                  className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium transition-colors text-left ${
                     !s.available
                       ? "opacity-45 cursor-not-allowed bg-muted/50 line-through"
                       : timeSlot === s.timeSlot

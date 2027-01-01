@@ -139,7 +139,7 @@ export default function SuperAdminOverviewPage() {
       />
 
       {loading && !data ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-2xl" />
           ))}
@@ -173,7 +173,7 @@ export default function SuperAdminOverviewPage() {
           </div>
 
           {/* Secondary Operational KPIs */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-4">
             <StatCard label="Customers" value={m?.totalCustomers ?? 0} icon={<Users className="h-4 w-4" />} />
             <StatCard
               label="Active Providers"
@@ -203,7 +203,7 @@ export default function SuperAdminOverviewPage() {
           </div>
 
           {/* Action Queue Badges */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-4">
             <Link href="/admin/services?status=PENDING">
               <Card className="py-0 rounded-2xl border-border/80 shadow-xs hover:border-primary/40 transition-colors">
                 <CardContent className="p-4 flex items-center justify-between">

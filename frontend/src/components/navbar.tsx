@@ -148,12 +148,12 @@ export function Navbar({ user }: { user: NavUser | null }) {
 
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden">
+              <Button variant="ghost" size="icon" className="md:hidden h-11 w-11">
                 <Menu className="h-5 w-5" />
                 <span className="sr-only">Open menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-72">
+            <SheetContent side="right" className="w-[85vw] max-w-72">
               <SheetTitle className="text-left mb-4">
                 <BrandLogo />
               </SheetTitle>
@@ -165,7 +165,7 @@ export function Navbar({ user }: { user: NavUser | null }) {
                       key={link.href}
                       href={link.href}
                       onClick={() => setOpen(false)}
-                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      className={`min-h-11 flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                         active
                           ? "bg-secondary text-secondary-foreground"
                           : "hover:bg-muted"
@@ -177,10 +177,10 @@ export function Navbar({ user }: { user: NavUser | null }) {
                 })}
                 {!user && (
                   <div className="mt-4 flex flex-col gap-2 border-t pt-4">
-                    <Button variant="outline" asChild onClick={() => setOpen(false)}>
+                    <Button variant="outline" asChild onClick={() => setOpen(false)} className="h-11">
                       <Link href="/login">Login</Link>
                     </Button>
-                    <Button asChild onClick={() => setOpen(false)}>
+                    <Button asChild onClick={() => setOpen(false)} className="h-11">
                       <Link href="/register">Sign Up</Link>
                     </Button>
                   </div>

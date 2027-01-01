@@ -1239,7 +1239,7 @@ export function BookingsPanel({ role }: { role: "CUSTOMER" | "PROVIDER" | "STAFF
               const notifs = detailPayload?.notifications || [];
               return (
                 <div className="space-y-4 text-xs">
-                  <div className="grid grid-cols-2 gap-2 rounded-lg border p-3 bg-muted/20">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border p-3 bg-muted/20">
                     <div>
                       <span className="text-muted-foreground block">Service</span>
                       <span className="font-medium">{d.service.title}</span>

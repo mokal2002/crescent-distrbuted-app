@@ -96,7 +96,7 @@ export default function AdminMembershipAddonsPage() {
           <DialogHeader><DialogTitle>Create Membership Add-on</DialogTitle></DialogHeader>
           <form onSubmit={create} className="space-y-4">
             <div className="space-y-1.5"><Label>Name</Label><Input required value={name} onChange={(e) => setName(e.target.value)} /></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5"><Label>Price</Label><Input type="number" min={1} required value={price} onChange={(e) => setPrice(e.target.value)} /></div>
               <div className="space-y-1.5"><Label>Days</Label><Input type="number" min={1} required value={durationDays} onChange={(e) => setDurationDays(e.target.value)} /></div>
             </div>

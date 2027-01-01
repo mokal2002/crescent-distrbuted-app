@@ -156,7 +156,7 @@ export function TotpManagerCard() {
             <p className="text-xs text-muted-foreground">
               These codes are shown only once. Store them securely offline in case you lose your authenticator device.
             </p>
-            <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs">
               {recoveryCodes.map((c) => (
                 <div key={c} className="rounded bg-background/80 px-2.5 py-1.5 border">
                   {c}

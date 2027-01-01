@@ -103,7 +103,7 @@ export default async function HomePage({
                   Trusted Local Services
                 </Badge>
 
-                <h1 className="text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.08]">
+                <h1 className="text-3xl min-[375px]:text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.08]">
                   {heroTitle === "Book trusted local pros, effortlessly" ||
                   heroTitle === "Book trusted local providers, effortlessly" ? (
                     <>
@@ -366,15 +366,15 @@ export default async function HomePage({
                     provider.
                   </CardDescription>
                 </div>
-                <div className="flex flex-wrap gap-3 shrink-0">
-                  <Button variant="secondary" size="lg" asChild className="bg-white text-purple-700 hover:bg-white/90 font-semibold">
+                <div className="flex flex-col sm:flex-row flex-wrap gap-3 shrink-0 w-full md:w-auto">
+                  <Button variant="secondary" size="lg" asChild className="w-full sm:w-auto h-11 bg-white text-purple-700 hover:bg-white/90 font-semibold">
                     <Link href="/offers">Post a Request</Link>
                   </Button>
                   <Button
                     variant="outline"
                     size="lg"
                     asChild
-                    className="border-white/40 bg-white/10 text-white hover:bg-white/20"
+                    className="w-full sm:w-auto h-11 border-white/40 bg-white/10 text-white hover:bg-white/20"
                   >
                     <Link href="/register?role=PROVIDER">Become a Provider</Link>
                   </Button>

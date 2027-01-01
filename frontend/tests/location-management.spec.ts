@@ -26,8 +26,8 @@ test.describe("Step 2: Customer Location Management (GPS, Map, Saved Addresses &
     await page.reload();
     await expect(page.getByTestId("location-selector-trigger").first()).toContainText("400001");
 
-    // Navigate to /services and verify 400001 onsite service is discoverable
-    await page.goto("/services");
+    // Navigate to /services?deliveryType=ONSITE and verify 400001 onsite service is discoverable
+    await page.goto("/services?deliveryType=ONSITE");
     await expect(page.locator("text=QA Deep Clean Service").first()).toBeVisible();
   });
 
