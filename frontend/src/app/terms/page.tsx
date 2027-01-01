@@ -9,7 +9,7 @@ export default async function TermsPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
-      <main className="flex-1 container mx-auto px-4 py-12 max-w-3xl space-y-6">
+      <main className="flex-1 public-container py-10 md:py-12 space-y-6">
         <h1 className="text-3xl font-bold tracking-tight">Terms &amp; Conditions</h1>
         <div className="space-y-4 text-sm text-muted-foreground leading-relaxed">
           <p>

@@ -99,7 +99,7 @@ export default async function ServiceDetailPage({
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
 
-      <main className="flex-1 container mx-auto px-4 py-8">
+      <main className="flex-1 public-container py-8">
         <Link
           href="/services"
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6"

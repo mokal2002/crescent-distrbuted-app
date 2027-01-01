@@ -46,7 +46,7 @@ export default function ContactPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b h-16 flex items-center px-4">
-        <div className="container mx-auto flex items-center justify-between">
+        <div className="public-container flex items-center justify-between">
           <BrandLogo />
           <Button variant="ghost" asChild>
             <Link href="/services">Browse Services</Link>
@@ -54,7 +54,7 @@ export default function ContactPage() {
         </div>
       </header>
 
-      <main className="flex-1 container mx-auto px-4 py-12">
+      <main className="flex-1 public-container py-10 md:py-12">
         <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="space-y-6">
             <div>

@@ -78,22 +78,80 @@ export default async function ServicesPage({
   const total = svcRes.data?.pagination?.total ?? 0;
   const totalPages = Math.max(1, svcRes.data?.pagination?.totalPages ?? Math.ceil(total / limit));
 
+  function buildFilterHref(overrides: Record<string, string | undefined>) {
+    const sp = new URLSearchParams();
+    if (q) sp.set("q", q);
+    if (category) sp.set("category", category);
+    if (location) sp.set("location", location);
+    if (validPin) sp.set("pinCode", validPin);
+    if (deliveryType) sp.set("deliveryType", deliveryType);
+    if (minPrice !== undefined && !Number.isNaN(minPrice)) sp.set("minPrice", String(minPrice));
+    if (maxPrice !== undefined && !Number.isNaN(maxPrice)) sp.set("maxPrice", String(maxPrice));
+    if (sort) sp.set("sort", sort);
+    for (const [k, v] of Object.entries(overrides)) {
+      if (!v) sp.delete(k);
+      else sp.set(k, v);
+    }
+    const qs = sp.toString();
+    return qs ? `/services?${qs}` : "/services";
+  }
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Navbar user={user} />
 
-      <main className="flex-1 container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight">Browse Services</h1>
-          <p className="text-muted-foreground mt-1">
-            {total} verified service{total === 1 ? "" : "s"} available
-          </p>
+      <main className="flex-1 public-container py-6 md:py-8 lg:py-10 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Browse Services</h1>
+            <p className="text-sm text-muted-foreground mt-1 font-mono tabular-nums">
+              {total} verified service{total === 1 ? "" : "s"} available
+              {validPin ? ` · PIN ${validPin}` : ""}
+            </p>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Delivery mode quick filter"
+            className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0"
+          >
+            <Link
+              href={buildFilterHref({ deliveryType: undefined })}
+              className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
+                !deliveryType
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All
+            </Link>
+            <Link
+              href={buildFilterHref({ deliveryType: "REMOTE" })}
+              className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
+                deliveryType === "REMOTE"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Remote
+            </Link>
+            <Link
+              href={buildFilterHref({ deliveryType: "ONSITE" })}
+              className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
+                deliveryType === "ONSITE"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Onsite
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Filters Sidebar */}
-          <aside className="lg:col-span-1">
-            <Card className="py-0 gap-0 rounded-2xl border-border/80 shadow-xs sticky top-24">
+          <aside className="lg:col-span-3">
+            <Card className="py-0 gap-0 rounded-xl border-border bg-card shadow-xs lg:sticky lg:top-24">
               <CardHeader className="flex-row items-center justify-between space-y-0 px-5 py-4">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                   <SlidersHorizontal className="h-4 w-4 text-primary" />
@@ -239,7 +297,7 @@ export default async function ServicesPage({
           </aside>
 
           {/* Results Grid */}
-          <div className="lg:col-span-3 space-y-6 min-w-0">
+          <div className="lg:col-span-9 space-y-6 min-w-0">
             {!hasLocationSelected && deliveryType !== "REMOTE" && (
               <Card className="border-amber-500/30 bg-amber-500/5 rounded-2xl">
                 <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -277,7 +335,7 @@ export default async function ServicesPage({
                 }
               />
             ) : (
-              <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6">
+              <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-6">
                 {services.map((service) => (
                   <ServiceCard
                     key={service.id}

@@ -12,7 +12,7 @@ export default async function AboutPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
-      <main className="flex-1 container mx-auto px-4 py-12 space-y-12">
+      <main className="flex-1 public-container py-10 md:py-12 space-y-12">
         <div className="max-w-3xl mx-auto text-center space-y-4">
           <h1 className="text-4xl font-bold tracking-tight">About Crescent</h1>
           <p className="text-lg text-muted-foreground">

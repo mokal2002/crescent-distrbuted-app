@@ -100,7 +100,7 @@ export default async function HomePage({
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Navbar user={user} totalServices={totalServices} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 pt-6 pb-8 lg:py-8 flex flex-col gap-8">
+      <main className="flex-1 public-container pt-6 pb-8 lg:py-8 flex flex-col gap-8">
         {/* MOBILE HERO (01-home.html) */}
         <section className="flex flex-col gap-4 md:hidden">
           <div className="flex flex-col gap-2">

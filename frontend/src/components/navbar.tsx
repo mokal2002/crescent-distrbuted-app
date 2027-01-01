@@ -62,7 +62,7 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-card overflow-x-clip">
-      <div className="max-w-6xl mx-auto flex min-h-[60px] md:min-h-[64px] lg:min-h-[68px] items-center justify-between px-3 md:px-6 gap-2 md:gap-4 lg:gap-6">
+      <div className="public-container flex min-h-[60px] md:min-h-[64px] lg:min-h-[68px] items-center justify-between gap-2 md:gap-4 lg:gap-6">
         <div className="flex items-center gap-2 md:gap-5 lg:gap-8 min-w-0">
           <BrandLogo className="shrink-0" />
 

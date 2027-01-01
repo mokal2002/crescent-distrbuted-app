@@ -25,7 +25,7 @@ export default async function CategoriesPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
-      <main className="flex-1 container mx-auto px-4 py-10">
+      <main className="flex-1 public-container py-8 md:py-10">
         <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Service Categories</h1>

@@ -75,7 +75,7 @@ export default async function ProviderDetailPage({
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
-      <main className="flex-1 container mx-auto px-4 py-10 space-y-8">
+      <main className="flex-1 public-container py-8 md:py-10 space-y-8">
         <Card>
           <CardContent className="p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center gap-6">
             <Avatar className="h-20 w-20">

@@ -31,7 +31,7 @@ export default async function BlogIndexPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar user={user} />
-      <main className="flex-1 container mx-auto px-4 py-12 space-y-8">
+      <main className="flex-1 public-container py-10 md:py-12 space-y-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Crescent Journal</h1>
           <p className="text-muted-foreground mt-1">
