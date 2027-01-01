@@ -81,7 +81,7 @@ test.describe("Phase 10: Complete Mobile-First Responsive Suite (9 Viewports)", 
     await loginAs("provider@crescent.test");
     for (const vp of checkVps) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      for (const tab of ["bookings", "services", "staff", "availability"]) {
+      for (const tab of ["overview", "bookings", "services", "staff", "availability", "service-areas", "wallet"]) {
         await page.goto(`/dashboard?tab=${tab}`, { waitUntil: "networkidle" });
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth > window.innerWidth

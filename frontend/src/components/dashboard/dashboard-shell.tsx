@@ -16,9 +16,12 @@ import {
   Users,
   Clock,
   CalendarDays,
+  MapPin,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BookingsPanel } from "./bookings-panel";
+import { ProviderOverviewPanel } from "./provider-overview-panel";
+import { ServiceAreasPanel } from "./service-areas-panel";
 import { ServicesPanel } from "./services-panel";
 import { StaffPanel } from "./staff-panel";
 import { AvailabilityPanel } from "./availability-panel";
@@ -55,21 +58,25 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+  const isProvider = user.role === "PROVIDER";
   const activeTab = searchParams.get("tab") || (isAdmin ? "admin" : "bookings");
+
+  const navigateTab = (next: string) =>
+    router.replace(`/dashboard?tab=${encodeURIComponent(next)}`, { scroll: false });
 
   return (
     <div className="container mx-auto px-4 py-8">
       <Tabs
         value={activeTab}
-        onValueChange={(next) => router.replace(`/dashboard?tab=${encodeURIComponent(next)}`, { scroll: false })}
+        onValueChange={navigateTab}
         orientation="vertical"
         className="flex flex-col lg:flex-row gap-6 items-start"
       >
-        {/* Super Admin-style Vertical Sidebar */}
+        {/* Role Workspace Sidebar */}
         <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden lg:sticky lg:top-24">
           <div className="p-4 border-b border-border/80 bg-muted/30">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-pink-600 via-purple-600 to-blue-600 text-white font-bold text-sm shadow-xs shrink-0">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-xs shrink-0">
                 {user.name.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
@@ -90,6 +97,12 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
               <TabsTrigger value="admin" className={triggerClass}>
                 <LayoutDashboard className="h-4 w-4 shrink-0" />
                 <span>Admin Overview</span>
+              </TabsTrigger>
+            )}
+            {isProvider && (
+              <TabsTrigger value="overview" className={triggerClass}>
+                <LayoutDashboard className="h-4 w-4 shrink-0" />
+                <span>Overview</span>
               </TabsTrigger>
             )}
             <TabsTrigger value="bookings" className={triggerClass}>
@@ -115,6 +128,10 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
                 <TabsTrigger value="staff" className={triggerClass}>
                   <Users className="h-4 w-4 shrink-0" />
                   <span>Staff Management</span>
+                </TabsTrigger>
+                <TabsTrigger value="service-areas" className={triggerClass}>
+                  <MapPin className="h-4 w-4 shrink-0" />
+                  <span>Service Areas</span>
                 </TabsTrigger>
               </>
             )}
@@ -184,6 +201,12 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
             </TabsContent>
           )}
 
+          {isProvider && (
+            <TabsContent value="overview" className="mt-0">
+              <ProviderOverviewPanel user={user} onNavigateTab={navigateTab} />
+            </TabsContent>
+          )}
+
           <TabsContent value="bookings" className="mt-0">
             <BookingsPanel role={user.role} />
           </TabsContent>
@@ -204,6 +227,9 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
               </TabsContent>
               <TabsContent value="staff" className="mt-0">
                 <StaffPanel />
+              </TabsContent>
+              <TabsContent value="service-areas" className="mt-0">
+                <ServiceAreasPanel initialPinCodes={user.servicePinCodes || []} />
               </TabsContent>
             </>
           )}
