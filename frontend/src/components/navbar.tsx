@@ -36,11 +36,19 @@ export interface NavUser {
 }
 
 const navLinks = [
-  { href: "/services", label: "Services" },
+  { href: "/", label: "Home" },
   { href: "/categories", label: "Categories" },
+  { href: "/services", label: "Services" },
+  { href: "/dashboard", label: "Bookings" },
 ];
 
-export function Navbar({ user }: { user: NavUser | null }) {
+export function Navbar({
+  user,
+  totalServices,
+}: {
+  user: NavUser | null;
+  totalServices?: number;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -54,61 +62,57 @@ export function Navbar({ user }: { user: NavUser | null }) {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-card overflow-x-clip">
-      <div className="container mx-auto flex h-16 items-center justify-between px-2.5 sm:px-4 gap-1.5 sm:gap-3">
-        <div className="flex items-center gap-1.5 sm:gap-3 lg:gap-5 min-w-0">
+      <div className="max-w-6xl mx-auto flex min-h-[60px] md:min-h-[64px] lg:min-h-[68px] items-center justify-between px-3 md:px-6 gap-2 md:gap-4 lg:gap-6">
+        <div className="flex items-center gap-2 md:gap-5 lg:gap-8 min-w-0">
           <BrandLogo className="shrink-0" />
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-0.5 lg:gap-1"
+            className="hidden md:flex items-center gap-1"
           >
             {navLinks.map((link) => {
-              const active = pathname.startsWith(link.href);
+              const active =
+                link.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(link.href);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`whitespace-nowrap px-2.5 lg:px-3.5 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  aria-current={active ? "page" : undefined}
+                  className={`whitespace-nowrap inline-flex items-center min-h-[44px] px-2.5 lg:px-3 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     active
                       ? "bg-secondary text-secondary-foreground"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   }`}
                 >
                   {link.label}
                 </Link>
               );
             })}
-            {user && (
-              <Link
-                href="/dashboard"
-                className={`whitespace-nowrap px-2.5 lg:px-3.5 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  pathname.startsWith("/dashboard")
-                    ? "bg-secondary text-secondary-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
-                }`}
-              >
-                Dashboard
-              </Link>
-            )}
           </nav>
         </div>
 
-        <form
-          action="/services"
-          method="GET"
-          className="hidden lg:flex items-center flex-1 max-w-xs relative"
-        >
-          <Search className="absolute left-3 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <input
-            type="search"
-            name="q"
-            placeholder="Search services..."
-            aria-label="Search services"
-            className="h-9 w-full rounded-full border border-input bg-muted/40 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-          />
-        </form>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+          <form
+            action="/services"
+            method="GET"
+            className="hidden lg:block relative w-56 xl:w-64"
+          >
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <input
+              type="search"
+              name="q"
+              placeholder={
+                totalServices
+                  ? `Search ${totalServices} services...`
+                  : "Search services..."
+              }
+              aria-label="Search services"
+              className="h-10 w-full rounded-md border border-border bg-muted/50 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+          </form>
 
-        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
           <LocationSelector isLoggedIn={Boolean(user)} />
           <ThemeToggle />
 
@@ -164,12 +168,9 @@ export function Navbar({ user }: { user: NavUser | null }) {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <div className="hidden sm:flex items-center gap-2">
-              <Button variant="ghost" asChild className="rounded-full">
+            <div className="hidden md:flex items-center gap-1">
+              <Button variant="ghost" size="sm" asChild className="rounded-full h-9 px-3 text-sm">
                 <Link href="/login">Login</Link>
-              </Button>
-              <Button asChild className="rounded-lg px-4 shadow-xs">
-                <Link href="/register">Sign Up</Link>
               </Button>
             </div>
           )}

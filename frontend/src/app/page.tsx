@@ -1,12 +1,11 @@
 import Link from "next/link";
 import {
   Search,
-  MapPin,
   ArrowRight,
+  BadgeCheck,
+  Laptop,
+  Wrench,
   Sparkles,
-  ShieldCheck,
-  CalendarCheck,
-  CheckCircle2,
 } from "lucide-react";
 import {
   getSsrSelectedLocation,
@@ -15,16 +14,12 @@ import {
   type SsrServiceCardItem,
 } from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { Footer } from "@/components/footer";
-import { ServiceCard } from "@/components/service-card";
 import { CategoryCarousel } from "@/components/category-carousel";
+import { StitchHomeServiceCard } from "@/components/home/stitch-home-service-card";
 import { EmptyStateCard } from "@/components/cards/empty-state-card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-
 import { isValidIndianPinCode } from "@/lib/pincode";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +44,6 @@ export default async function HomePage({
   const rawDelivery = sp.deliveryType?.trim().toUpperCase();
   const deliveryType =
     rawDelivery === "REMOTE" || rawDelivery === "ONSITE" ? rawDelivery : "";
-  const hasLocationSelected = Boolean(validPin || location);
 
   const homeParams = new URLSearchParams();
   if (validPin) homeParams.set("pinCode", validPin);
@@ -57,351 +51,409 @@ export default async function HomePage({
   if (deliveryType) homeParams.set("deliveryType", deliveryType);
   const homeQs = homeParams.toString();
 
-  const [user, homeRes] = await Promise.all([
-    getSsrSessionUser(),
-    ssrApiGet<{
-      categories: Array<{
-        id: string;
-        name: string;
-        slug: string;
-        _count: { services: number };
-      }>;
-      services: SsrServiceCardItem[];
-      heroTitle: string;
-      heroSubtitle: string;
-    }>(`/public/home${homeQs ? `?${homeQs}` : ""}`),
-  ]);
+  const [user, homeRes, remoteCountRes, onsiteCountRes, recentRes, providersRes] =
+    await Promise.all([
+      getSsrSessionUser(),
+      ssrApiGet<{
+        categories: Array<{
+          id: string;
+          name: string;
+          slug: string;
+          _count: { services: number };
+        }>;
+        services: SsrServiceCardItem[];
+        heroTitle: string;
+        heroSubtitle: string;
+      }>(`/public/home${homeQs ? `?${homeQs}` : ""}`),
+      ssrApiGet<{ pagination?: { total?: number } }>("/services?limit=1&deliveryType=REMOTE"),
+      ssrApiGet<{ pagination?: { total?: number } }>("/services?limit=1&deliveryType=ONSITE"),
+      ssrApiGet<{ services?: SsrServiceCardItem[] }>("/services?limit=4&sort=newest"),
+      ssrApiGet<{
+        providers?: Array<{ id: string; isVerifiedProvider: boolean }>;
+      }>("/public/providers"),
+    ]);
 
   const categories = homeRes.data?.categories ?? [];
-  const services = homeRes.data?.services ?? [];
-  const heroTitle = homeRes.data?.heroTitle || "Book trusted local providers, effortlessly";
-  const heroSubtitle =
-    homeRes.data?.heroSubtitle ||
-    "Upfront pricing, verified specialists, and instant booking in one clean place.";
+  const featuredServices = (homeRes.data?.services ?? []).slice(0, 4);
+  const recentServices = (recentRes.data?.services ?? homeRes.data?.services ?? []).slice(0, 4);
+  const categoryServiceTotal = categories.reduce((sum, c) => sum + c._count.services, 0);
+  const remoteTotal = remoteCountRes.data?.pagination?.total ?? 0;
+  const rawOnsiteTotal = onsiteCountRes.data?.pagination?.total ?? 0;
+  const totalServices =
+    categoryServiceTotal > 0
+      ? categoryServiceTotal
+      : remoteTotal + rawOnsiteTotal || featuredServices.length;
+  const onsiteTotal =
+    rawOnsiteTotal > 0
+      ? rawOnsiteTotal
+      : Math.max(0, totalServices - remoteTotal);
+  const verifiedProvidersCount =
+    providersRes.data?.providers?.filter((p) => p.isVerifiedProvider).length ?? 0;
+
+  const featuredHeading = validPin
+    ? `Featured in ${validPin}`
+    : location
+      ? `Featured in ${location}`
+      : "Featured services";
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar user={user} />
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <Navbar user={user} totalServices={totalServices} />
 
-      <main className="flex-1">
-        {/* Crescent Split Hero */}
-        <section className="relative overflow-hidden border-b bg-background py-10 md:py-16">
-          <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-secondary/40 blur-3xl" />
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 pt-6 pb-8 lg:py-8 flex flex-col gap-8">
+        {/* MOBILE HERO (01-home.html) */}
+        <section className="flex flex-col gap-4 md:hidden">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-[26px] font-bold tracking-tight leading-[1.15] text-foreground text-balance">
+              Reliable tech &amp; electrical care in your area
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed text-pretty">
+              Book verified specialists for remote IT help or scheduled onsite visits at transparent ₹ prices.
+            </p>
+          </div>
 
-          <div className="container relative mx-auto px-4">
-            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12">
-              <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-                <Badge
-                  variant="secondary"
-                  className="rounded-full bg-secondary text-secondary-foreground border border-border/60 px-3.5 py-1 gap-1.5"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                  Trusted Local Services
-                </Badge>
+          <form action="/services" method="GET" className="relative flex items-center w-full">
+            <label htmlFor="mobile-home-search" className="sr-only">
+              Search services
+            </label>
+            <Search
+              className="h-5 w-5 text-muted-foreground absolute left-3.5 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              id="mobile-home-search"
+              type="search"
+              name="q"
+              placeholder="Search laptop repair, Wi-Fi, UPS..."
+              className="w-full min-h-[48px] pl-11 pr-3 py-2 rounded-md bg-card text-foreground placeholder:text-muted-foreground border border-border focus:border-primary focus:ring-1 focus:ring-primary text-sm"
+            />
+          </form>
+        </section>
 
-                <h1 className="text-3xl min-[375px]:text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.08]">
-                  {heroTitle === "Book trusted local pros, effortlessly" ||
-                  heroTitle === "Book trusted local providers, effortlessly" ? (
-                    <>
-                      Book trusted local{" "}
-                      <span className="text-primary">
-                        providers, effortlessly
-                      </span>
-                    </>
-                  ) : (
-                    heroTitle
-                  )}
-                </h1>
+        {/* TABLET HERO (01-home-tablet.html) */}
+        <section className="hidden md:grid lg:hidden md:grid-cols-12 gap-6 items-center bg-card border border-border rounded-xl p-6">
+          <div className="md:col-span-7 flex flex-col gap-3">
+            <span className="inline-flex items-center self-start gap-1.5 px-2.5 py-1 rounded-sm bg-accent text-accent-foreground text-xs font-medium">
+              <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              PIN-Verified Local Care
+            </span>
+            <h1 className="text-3xl font-bold tracking-tight leading-[1.15] text-foreground">
+              Trusted IT &amp; electrical care, remote or at your door.
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Transparent ₹ pricing across {verifiedProvidersCount} verified{" "}
+              {verifiedProvidersCount === 1 ? "provider" : "providers"}—with provider-assigned technicians.
+            </p>
+          </div>
 
-                <p className="text-base sm:text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0">
-                  {heroSubtitle}
-                </p>
-
-                {/* Unified Search Card */}
-                <Card className="mx-auto lg:mx-0 max-w-2xl rounded-2xl border-border/80 shadow-md">
-                  <CardContent className="p-2">
-                    <form
-                      action="/services"
-                      method="GET"
-                      className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
-                    >
-                      <div className="relative flex-1">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
-                        <Input
-                          name="q"
-                          placeholder="What service do you need?"
-                          className="border-0 pl-9 shadow-none focus-visible:ring-0 bg-transparent"
-                        />
-                      </div>
-                      <Separator orientation="vertical" className="hidden sm:block h-6" />
-                      <div className="relative sm:w-44">
-                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
-                        <Input
-                          name="location"
-                          placeholder="Location"
-                          className="border-0 pl-9 shadow-none focus-visible:ring-0 bg-transparent"
-                        />
-                      </div>
-                      <Button
-                        type="submit"
-                        size="lg"
-                        className="rounded-xl px-7 shadow-sm"
-                      >
-                        Search
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-
-                {/* Popular Quick Pills */}
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-1">
-                  <span className="text-xs font-medium text-muted-foreground mr-1">Popular:</span>
-                  {categories.slice(0, 5).map((cat) => (
-                    <Link
-                      key={cat.id}
-                      href={`/categories/${cat.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground hover:border-primary/50 hover:bg-secondary hover:text-secondary-foreground transition-colors"
-                    >
-                      {cat.name}
-                    </Link>
-                  ))}
-                </div>
+          <div className="md:col-span-5 flex flex-col gap-3">
+            <form action="/services" method="GET" className="flex flex-col gap-2">
+              <label htmlFor="tablet-home-search" className="sr-only">
+                Search services
+              </label>
+              <div className="relative">
+                <Search
+                  className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="tablet-home-search"
+                  type="search"
+                  name="q"
+                  placeholder="Search laptop, Wi-Fi, UPS..."
+                  className="w-full min-h-[44px] pl-9 pr-3 rounded-md bg-muted/50 text-foreground placeholder:text-muted-foreground border border-border focus:border-primary focus:ring-1 focus:ring-primary text-sm"
+                />
               </div>
+              <button
+                type="submit"
+                className="w-full min-h-[44px] px-4 rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity text-sm font-medium"
+              >
+                Search {totalServices} Services
+              </button>
+            </form>
 
-              {/* Right Column: Crescent Architectural Overview Card */}
-              <div className="lg:col-span-5 relative hidden sm:block">
-                <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-5">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
-                      <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                        {categories.length}
-                      </p>
-                      <p className="text-xs font-medium text-muted-foreground mt-1">
-                        Service Categories
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
-                      <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                        {services.length}+
-                      </p>
-                      <p className="text-xs font-medium text-muted-foreground mt-1">
-                        {hasLocationSelected ? "Local & Remote Services" : "Remote Services"}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4 flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
-                        <ShieldCheck className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold leading-none">Verified Pros</p>
-                        <p className="text-[11px] text-muted-foreground mt-1">Checked &amp; trusted</p>
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-border/70 bg-muted/40 p-4 flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-secondary-foreground shrink-0">
-                        <CalendarCheck className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold leading-none">Instant Slots</p>
-                        <p className="text-[11px] text-muted-foreground mt-1">Transparent pricing</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 pt-1 border-t border-border/60 text-xs text-muted-foreground">
-                    <span>Remote sessions &amp; PIN-verified onsite visits</span>
-                    <Link href="/services" className="font-semibold text-primary hover:underline shrink-0">
-                      Browse all →
-                    </Link>
-                  </div>
-                </div>
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/services?deliveryType=REMOTE"
+                className="min-h-[44px] px-3 rounded-md bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200 flex items-center justify-center gap-1.5 text-xs font-medium hover:opacity-90 transition-opacity"
+              >
+                <Laptop className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Remote ({remoteTotal})</span>
+              </Link>
+              <Link
+                href="/services?deliveryType=ONSITE"
+                className="min-h-[44px] px-3 rounded-md bg-secondary text-secondary-foreground flex items-center justify-center gap-1.5 text-xs font-medium hover:opacity-90 transition-opacity"
+              >
+                <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Onsite ({onsiteTotal})</span>
+              </Link>
             </div>
           </div>
         </section>
 
-        {/* Crescent Featured Categories Carousel */}
+        {/* TABLET SCALE STRIP (01-home-tablet.html) */}
+        <section className="hidden md:grid lg:hidden grid-cols-3 gap-3">
+          <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col gap-1">
+            <span className="text-2xl font-bold tabular-nums text-foreground">
+              {totalServices}
+            </span>
+            <span className="text-xs text-muted-foreground">Published Services</span>
+          </div>
+          <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col gap-1">
+            <span className="text-2xl font-bold tabular-nums text-foreground">
+              {verifiedProvidersCount}
+            </span>
+            <span className="text-xs text-muted-foreground">Verified Providers</span>
+          </div>
+          <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col gap-1">
+            <span className="text-2xl font-bold tabular-nums text-foreground">
+              {remoteTotal} / {onsiteTotal}
+            </span>
+            <span className="text-xs text-muted-foreground">Remote &amp; Onsite</span>
+          </div>
+        </section>
+
+        {/* DESKTOP HERO SPLIT (01-home-desktop.html) */}
+        <section className="hidden lg:grid lg:grid-cols-12 gap-8 items-center bg-card border border-border rounded-xl p-8">
+          <div className="col-span-7 flex flex-col gap-4">
+            <span className="inline-flex items-center self-start gap-1.5 px-2.5 py-1 rounded-sm bg-accent text-accent-foreground text-xs font-medium">
+              <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Trusted Local Services
+            </span>
+            <h1 className="text-4xl xl:text-[42px] font-bold tracking-tight leading-[1.12] text-foreground">
+              Trusted IT &amp; electrical care, remote or at your door.
+            </h1>
+            <p className="text-base text-muted-foreground leading-relaxed max-w-2xl">
+              Book transparent ₹ INR services from {verifiedProvidersCount} verified local{" "}
+              {verifiedProvidersCount === 1 ? "provider" : "providers"}—with provider-managed
+              technician assignment and zero guesswork.
+            </p>
+            <div className="flex items-center gap-3 pt-2">
+              <Link
+                href="/services"
+                className="inline-flex items-center justify-center min-h-[48px] px-6 rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity text-sm font-medium"
+              >
+                Explore {totalServices} Services
+              </Link>
+              <Link
+                href="/categories"
+                className="inline-flex items-center justify-center min-h-[48px] px-6 rounded-md bg-muted/50 text-foreground border border-border hover:bg-muted transition-colors text-sm font-medium"
+              >
+                Browse Categories
+              </Link>
+            </div>
+          </div>
+
+          <div className="col-span-5 grid grid-cols-2 gap-3">
+            <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col gap-1">
+              <span className="text-2xl font-bold tabular-nums text-foreground">
+                {totalServices}
+              </span>
+              <span className="text-xs text-muted-foreground">Published Services</span>
+            </div>
+            <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col gap-1">
+              <span className="text-2xl font-bold tabular-nums text-foreground">
+                {remoteTotal} / {onsiteTotal}
+              </span>
+              <span className="text-xs text-muted-foreground">Remote &amp; Onsite Services</span>
+            </div>
+            <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col gap-1">
+              <span className="text-2xl font-bold tabular-nums text-foreground">
+                {verifiedProvidersCount}
+              </span>
+              <span className="text-xs text-muted-foreground">Verified Providers</span>
+            </div>
+            <div className="p-4 rounded-xl bg-muted/50 border border-border flex flex-col gap-1">
+              <span className="text-2xl font-bold tabular-nums text-foreground">
+                {categories.length}
+              </span>
+              <span className="text-xs text-muted-foreground">Service Categories</span>
+            </div>
+          </div>
+        </section>
+
+        {/* PRIMARY / CORE SERVICE CATEGORIES */}
         {categories.length > 0 && (
-          <section className="py-14 bg-muted/40 border-b">
-            <div className="container mx-auto px-4">
-              <div className="flex items-end justify-between mb-6 gap-4">
-                <div>
-                  <Badge variant="outline" className="mb-2 rounded-full border-primary/30 text-primary">
-                    Explore Categories
-                  </Badge>
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                    Browse by category
-                  </h2>
-                </div>
-                <Button variant="ghost" size="sm" asChild className="gap-1 shrink-0">
-                  <Link href="/categories">
-                    View all <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
+          <section className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg md:text-2xl font-bold tracking-tight text-foreground">
+                <span className="md:hidden">Primary categories</span>
+                <span className="hidden md:inline">Core service categories</span>
+              </h2>
+              <Link
+                href="/categories"
+                className="inline-flex items-center gap-1 min-h-[44px] text-xs md:text-sm font-medium text-primary hover:underline shrink-0"
+              >
+                <span>View collections</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <CategoryCarousel categories={categories} />
+          </section>
+        )}
+
+        {/* FEATURED SERVICES */}
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg md:text-2xl font-bold tracking-tight text-foreground">
+              {featuredHeading}
+            </h2>
+            <Link
+              href="/services"
+              className="inline-flex items-center gap-1 min-h-[44px] text-xs md:text-sm font-medium text-primary hover:underline shrink-0"
+            >
+              <span className="md:hidden">Browse all</span>
+              <span className="hidden md:inline">Browse all services</span>
+              <ArrowRight className="h-4 w-4 hidden md:inline" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {featuredServices.length === 0 ? (
+            <EmptyStateCard
+              icon={<Sparkles className="h-6 w-6" />}
+              title="No services published yet"
+              description="Check back soon as verified local professionals join Crescent."
+            />
+          ) : (
+            <>
+              {/* Mobile 2-card horizontal swipe carousel */}
+              <div
+                className="flex md:hidden overflow-x-auto snap-x snap-mandatory gap-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                role="region"
+                aria-label="Featured services carousel"
+              >
+                {featuredServices.map((service) => (
+                  <div
+                    key={service.id}
+                    className="w-[calc(50%-6px)] shrink-0 snap-start"
+                  >
+                    <StitchHomeServiceCard service={service} />
+                  </div>
+                ))}
               </div>
 
-              <CategoryCarousel categories={categories} />
+              {featuredServices.length > 2 && (
+                <div className="flex md:hidden items-center justify-center gap-1.5" aria-hidden="true">
+                  <span className="w-4 h-1.5 rounded-full bg-primary" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-border" />
+                </div>
+              )}
+
+              {/* Tablet 2-col / Desktop 4-col grid */}
+              <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+                {featuredServices.map((service) => (
+                  <StitchHomeServiceCard key={service.id} service={service} />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+
+        {/* POPULAR & RECENTLY ADDED */}
+        {recentServices.length > 0 && (
+          <section className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg md:text-2xl font-bold tracking-tight text-foreground">
+                Popular &amp; recently added
+              </h2>
+              <Link
+                href="/services"
+                className="inline-flex items-center gap-1 min-h-[44px] text-xs md:text-sm font-medium text-primary hover:underline shrink-0"
+              >
+                <span>See all</span>
+                <ArrowRight className="h-4 w-4 hidden md:inline" aria-hidden="true" />
+              </Link>
+            </div>
+
+            {/* Mobile 2-card horizontal swipe carousel */}
+            <div
+              className="flex md:hidden overflow-x-auto snap-x snap-mandatory gap-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              role="region"
+              aria-label="Popular and recently added services carousel"
+            >
+              {recentServices.map((service) => (
+                <div
+                  key={service.id}
+                  className="w-[calc(50%-6px)] shrink-0 snap-start"
+                >
+                  <StitchHomeServiceCard service={service} />
+                </div>
+              ))}
+            </div>
+
+            {recentServices.length > 2 && (
+              <div className="flex md:hidden items-center justify-center gap-1.5" aria-hidden="true">
+                <span className="w-4 h-1.5 rounded-full bg-primary" />
+                <span className="w-1.5 h-1.5 rounded-full bg-border" />
+              </div>
+            )}
+
+            {/* Tablet 2-col / Desktop 4-col grid */}
+            <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+              {recentServices.map((service) => (
+                <StitchHomeServiceCard key={service.id} service={service} />
+              ))}
             </div>
           </section>
         )}
 
-        {/* Popular Services Grid */}
-        <section className="py-16">
-          <div className="container mx-auto px-4">
-            <div className="flex items-end justify-between mb-8 gap-4">
-              <div>
-                <Badge variant="outline" className="mb-2 rounded-full border-primary/30 text-primary">
-                  Featured Services
-                </Badge>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Popular services</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Verified professionals with transparent pricing
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" asChild className="gap-1 shrink-0">
-                <Link href="/services">
-                  Explore all <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-
-            {!hasLocationSelected && (
-              <Card className="mb-6 border-amber-500/30 bg-amber-500/5 rounded-2xl">
-                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-2.5 text-sm">
-                    <MapPin className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-foreground">
-                        Showing Remote services available everywhere
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Select a location or 6-digit PIN code in Browse Services to view local Onsite services in your area.
-                      </p>
-                    </div>
-                  </div>
-                  <Button variant="outline" size="sm" asChild className="shrink-0">
-                    <Link href="/services?deliveryType=ONSITE">Select Location</Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {services.length === 0 ? (
-              <EmptyStateCard
-                icon={<Sparkles className="h-6 w-6" />}
-                title="No services published yet"
-                description="Check back soon as verified local professionals join Crescent."
-              />
-            ) : (
-              <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:gap-6 md:overflow-visible">
-                {services.map((service) => (
-                  <div
-                    key={service.id}
-                    className="w-[calc(50%-6px)] shrink-0 snap-start md:w-auto"
-                  >
-                    <ServiceCard
-                      service={{
-                        ...service,
-                        price: Number(service.price),
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
+        {/* MOBILE TRUST & MARKETPLACE SCALE STRIP (01-home.html) */}
+        <section className="md:hidden p-4 rounded-xl bg-muted/50 border border-border grid grid-cols-3 gap-3 text-center">
+          <div className="flex flex-col items-center gap-1">
+            <span className="font-mono text-sm font-semibold tabular-nums text-primary">
+              {totalServices}
+            </span>
+            <span className="text-[11px] font-medium text-foreground leading-tight">
+              Published Services
+            </span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <span className="font-mono text-sm font-semibold tabular-nums text-primary">
+              {verifiedProvidersCount}
+            </span>
+            <span className="text-[11px] font-medium text-foreground leading-tight">
+              Verified Providers
+            </span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <span className="font-mono text-sm font-semibold tabular-nums text-primary">
+              {remoteTotal} / {onsiteTotal}
+            </span>
+            <span className="text-[11px] font-medium text-foreground leading-tight">
+              Remote &amp; Onsite
+            </span>
           </div>
         </section>
 
-        {/* How Crescent Works (3-Step Services Section) */}
-        <section className="py-14 bg-muted/40 border-y">
-          <div className="container mx-auto px-4">
-            <div className="text-center max-w-xl mx-auto mb-10">
-              <Badge variant="outline" className="mb-2 rounded-full border-primary/30 text-primary">
-                Simple Process
-              </Badge>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How Crescent works</h2>
-              <p className="text-sm text-muted-foreground mt-1.5">
-                Book reliable professionals in three straightforward steps
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card className="rounded-2xl border-border/80 bg-card shadow-xs">
-                <CardHeader>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary mb-2">
-                    <Search className="h-5 w-5" />
-                  </div>
-                  <CardTitle className="text-lg">1. Choose a Service</CardTitle>
-                  <CardDescription>
-                    Browse categories, compare verified providers, and check transparent upfront pricing.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card className="rounded-2xl border-border/80 bg-card shadow-xs">
-                <CardHeader>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 mb-2">
-                    <CalendarCheck className="h-5 w-5" />
-                  </div>
-                  <CardTitle className="text-lg">2. Pick Date &amp; Book</CardTitle>
-                  <CardDescription>
-                    Select an open time slot, message your provider directly, and pay securely.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card className="rounded-2xl border-border/80 bg-card shadow-xs">
-                <CardHeader>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 mb-2">
-                    <CheckCircle2 className="h-5 w-5" />
-                  </div>
-                  <CardTitle className="text-lg">3. Job Completed</CardTitle>
-                  <CardDescription>
-                    Track progress in your dashboard and leave a verified review once complete.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </div>
+        {/* STITCH-ALIGNED PROVIDER & CUSTOM REQUEST STRIP */}
+        <section className="rounded-xl border border-border bg-card p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5 max-w-xl">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-secondary text-secondary-foreground text-xs font-medium">
+              For Customers &amp; Providers
+            </span>
+            <h2 className="text-lg md:text-xl font-bold text-foreground">
+              Have a custom job or want to offer your services?
+            </h2>
+            <p className="text-xs md:text-sm text-muted-foreground">
+              Post a request to get quotes from verified providers, or join Crescent as a provider.
+            </p>
           </div>
-        </section>
-
-        {/* Vibrant Pink-Purple-Blue CTA Banner */}
-        <section className="py-16">
-          <div className="container mx-auto px-4">
-            <Card className="py-0 rounded-3xl bg-gradient-to-r from-pink-600 via-purple-600 to-blue-600 text-white border-0 shadow-lg overflow-hidden">
-              <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-8 md:p-10">
-                <div className="space-y-2 max-w-xl">
-                  <Badge className="bg-white/20 text-white border-0 backdrop-blur-xs">
-                    For Customers &amp; Providers
-                  </Badge>
-                  <CardTitle className="text-2xl sm:text-3xl text-white">
-                    Have a custom job or want to offer your services?
-                  </CardTitle>
-                  <CardDescription className="text-white/90 text-sm sm:text-base">
-                    Post a request to get quotes from verified providers, or join Crescent as a
-                    provider.
-                  </CardDescription>
-                </div>
-                <div className="flex flex-col sm:flex-row flex-wrap gap-3 shrink-0 w-full md:w-auto">
-                  <Button variant="secondary" size="lg" asChild className="w-full sm:w-auto h-11 bg-white text-purple-700 hover:bg-white/90 font-semibold">
-                    <Link href="/offers">Post a Request</Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    asChild
-                    className="w-full sm:w-auto h-11 border-white/40 bg-white/10 text-white hover:bg-white/20"
-                  >
-                    <Link href="/register?role=PROVIDER">Become a Provider</Link>
-                  </Button>
-                </div>
-              </CardHeader>
-            </Card>
+          <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
+            <Button variant="outline" asChild className="h-10 rounded-md">
+              <Link href="/offers">Post a Request</Link>
+            </Button>
+            <Button asChild className="h-10 rounded-md">
+              <Link href="/register?role=PROVIDER">Become a Provider</Link>
+            </Button>
           </div>
         </section>
       </main>
 
-      <Footer />
+      <div className="pb-16 md:pb-0">
+        <Footer />
+      </div>
+      <MobileBottomNav />
     </div>
   );
 }

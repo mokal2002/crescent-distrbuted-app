@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/format";
+import { getStitchServicePhoto } from "@/lib/service-images";
 import { toast } from "sonner";
 
 export interface ServiceCardItem {
@@ -33,38 +34,6 @@ export interface ServiceCardItem {
   };
 }
 
-const SERVICE_PHOTOS = [
-  "/images/services/cleaning.jpg",
-  "/images/services/appliance.jpg",
-  "/images/services/carwash.jpg",
-  "/images/services/carpentry.jpg",
-  "/images/services/plumbing.jpg",
-  "/images/services/electrical.jpg",
-];
-
-const CATEGORY_IMAGES: Record<string, string> = {
-  cleaning: "/images/services/cleaning.jpg",
-  plumbing: "/images/services/plumbing.jpg",
-  electrical: "/images/services/electrical.jpg",
-  appliance: "/images/services/appliance.jpg",
-  computer: "/images/services/appliance.jpg",
-  "car-wash": "/images/services/carwash.jpg",
-  carpentry: "/images/services/carpentry.jpg",
-  construction: "/images/services/carpentry.jpg",
-  interior: "/images/services/cleaning.jpg",
-};
-
-function getServicePhoto(slug: string, categorySlug: string): string {
-  if (CATEGORY_IMAGES[categorySlug] && categorySlug !== "general-services") {
-    return CATEGORY_IMAGES[categorySlug];
-  }
-  let hash = 0;
-  for (let i = 0; i < slug.length; i++) {
-    hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
-  }
-  return SERVICE_PHOTOS[hash % SERVICE_PHOTOS.length];
-}
-
 export function ServiceCard({
   service,
   initialFavorited = false,
@@ -74,10 +43,20 @@ export function ServiceCard({
 }) {
   const [favorited, setFavorited] = useState(initialFavorited);
   const [imgError, setImgError] = useState(false);
+  const rawGallery = service.gallery?.[0];
+  const isLegacyStock =
+    !rawGallery ||
+    rawGallery.startsWith("/images/service-thumb") ||
+    rawGallery.startsWith("/images/services/");
   const coverImage =
-    !imgError && service.gallery?.[0]
-      ? service.gallery[0]
-      : getServicePhoto(service.slug, service.category.slug);
+    !imgError && rawGallery && !isLegacyStock
+      ? rawGallery
+      : getStitchServicePhoto({
+          slug: service.slug,
+          categorySlug: service.category.slug,
+          deliveryType: service.deliveryType,
+          title: service.title,
+        });
 
   async function toggleFavorite(e: React.MouseEvent) {
     e.preventDefault();

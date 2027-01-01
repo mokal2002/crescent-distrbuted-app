@@ -104,7 +104,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryCarouselI
       aria-label="Service categories"
       className="relative"
     >
-      <div className="flex items-center justify-end gap-2 mb-3">
+      <div className="hidden md:flex items-center justify-end gap-2 mb-3">
         <Button
           type="button"
           variant="outline"
@@ -112,7 +112,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryCarouselI
           onClick={() => scrollByDirection(-1)}
           disabled={!canPrev}
           aria-label="Previous categories"
-          className="h-9 w-9 rounded-full border-border/80 bg-card shadow-xs disabled:opacity-40"
+          className="h-9 w-9 rounded-full border-border bg-card shadow-xs disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -123,7 +123,7 @@ export function CategoryCarousel({ categories }: { categories: CategoryCarouselI
           onClick={() => scrollByDirection(1)}
           disabled={!canNext}
           aria-label="Next categories"
-          className="h-9 w-9 rounded-full border-border/80 bg-card shadow-xs disabled:opacity-40"
+          className="h-9 w-9 rounded-full border-border bg-card shadow-xs disabled:opacity-40"
         >
           <ChevronRight className="h-4 w-4" />
         </Button>
@@ -134,29 +134,54 @@ export function CategoryCarousel({ categories }: { categories: CategoryCarouselI
         tabIndex={0}
         onKeyDown={handleKeyDown}
         aria-label="Scrollable categories list"
-        className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 pt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-3 md:gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {categories.map((cat, idx) => (
           <Link
             key={cat.id}
             href={`/categories/${cat.slug}`}
-            className="group snap-start shrink-0 w-[68%] sm:w-[44%] md:w-[30%] lg:w-[23.5%] rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-purple-400/50 flex flex-row items-center text-left gap-3.5"
+            className="group snap-start shrink-0 w-[calc(50%-6px)] md:w-[calc(50%-10px)] rounded-xl border border-border bg-card p-3 md:p-5 lg:p-6 transition-colors hover:border-primary flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4"
           >
-            <div
-              className={`flex h-12 w-12 items-center justify-center rounded-xl shrink-0 transition-transform group-hover:scale-105 ${
-                categoryIconTones[idx % categoryIconTones.length]
-              }`}
-            >
-              {categoryIcons[cat.slug] ?? <Sparkles className="h-5 w-5" />}
+            {/* Mobile top row: icon + count */}
+            <div className="flex items-center justify-between gap-2 md:hidden">
+              <div
+                className={`flex h-9 w-9 items-center justify-center rounded-md shrink-0 ${
+                  categoryIconTones[idx % categoryIconTones.length]
+                }`}
+              >
+                {categoryIcons[cat.slug] ?? <Sparkles className="h-4 w-4" />}
+              </div>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {cat._count.services}
+              </span>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-sm leading-snug line-clamp-2 group-hover:text-primary transition-colors">
-                {cat.name}
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {cat._count.services} {cat._count.services === 1 ? "service" : "services"}
-              </p>
+
+            {/* Desktop/Tablet icon + text */}
+            <div className="flex items-center gap-4 min-w-0">
+              <div
+                className={`hidden md:flex h-12 w-12 items-center justify-center rounded-md shrink-0 ${
+                  categoryIconTones[idx % categoryIconTones.length]
+                }`}
+              >
+                {categoryIcons[cat.slug] ?? <Sparkles className="h-5 w-5" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-sm md:text-base leading-snug line-clamp-2 text-foreground group-hover:text-primary transition-colors">
+                  {cat.name}
+                </p>
+                <p className="text-xs md:text-sm text-muted-foreground mt-0.5 tabular-nums">
+                  <span className="md:hidden">
+                    {cat.slug.includes("electrical") ? "Onsite" : "Remote & Onsite"}
+                  </span>
+                  <span className="hidden md:inline">
+                    {cat._count.services}{" "}
+                    {cat._count.services === 1 ? "published service" : "published services"}
+                  </span>
+                </p>
+              </div>
             </div>
+
+            <ChevronRight className="hidden md:block h-5 w-5 text-muted-foreground shrink-0 group-hover:text-primary transition-colors" />
           </Link>
         ))}
       </div>
