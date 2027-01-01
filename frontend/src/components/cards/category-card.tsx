@@ -1,14 +1,31 @@
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
 import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+  ArrowRight,
+  Car,
+  Droplets,
+  Hammer,
+  Home,
+  Laptop,
+  Paintbrush,
+  Sparkles,
+  Wrench,
+  Zap,
+} from "lucide-react";
+
+const CATEGORY_ICONS: Record<string, React.ReactNode> = {
+  appliance: <Wrench className="h-5 w-5" />,
+  "car-wash": <Car className="h-5 w-5" />,
+  carpentry: <Hammer className="h-5 w-5" />,
+  cleaning: <Sparkles className="h-5 w-5" />,
+  computer: <Laptop className="h-5 w-5" />,
+  "it-support": <Laptop className="h-5 w-5" />,
+  "it-support-computer-services": <Laptop className="h-5 w-5" />,
+  construction: <Home className="h-5 w-5" />,
+  electrical: <Zap className="h-5 w-5" />,
+  "electrical-services": <Zap className="h-5 w-5" />,
+  interior: <Paintbrush className="h-5 w-5" />,
+  plumbing: <Droplets className="h-5 w-5" />,
+};
 
 export function CategoryCard({
   name,
@@ -23,30 +40,42 @@ export function CategoryCard({
   serviceCount: number;
   icon?: React.ReactNode;
 }) {
+  const isElectrical = slug.includes("electrical");
   return (
-    <Card className="group py-0 gap-0 rounded-2xl border-border/80 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/30 flex flex-col justify-between">
-      <CardHeader className="p-6 pb-3 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-secondary-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            {icon ?? <Sparkles className="h-5 w-5" />}
-          </div>
-          <Badge variant="secondary" className="rounded-full font-medium">
+    <Link
+      href={`/categories/${slug}`}
+      className="group rounded-xl border border-border bg-card p-5 md:p-6 flex flex-col justify-between gap-4 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <span
+            className={`flex h-11 w-11 items-center justify-center rounded-md shrink-0 ${
+              isElectrical
+                ? "bg-accent text-accent-foreground"
+                : "bg-secondary text-secondary-foreground"
+            }`}
+          >
+            {icon ?? CATEGORY_ICONS[slug] ?? <Sparkles className="h-5 w-5" />}
+          </span>
+          <span className="px-2.5 py-1 rounded-sm bg-muted text-muted-foreground font-mono text-xs tabular-nums">
             {serviceCount} {serviceCount === 1 ? "service" : "services"}
-          </Badge>
+          </span>
         </div>
-        <CardTitle className="text-lg group-hover:text-primary transition-colors">{name}</CardTitle>
-        <CardDescription className="line-clamp-2 text-sm leading-relaxed">
-          {description || `Browse verified ${name} specialists near you.`}
-        </CardDescription>
-      </CardHeader>
-      <CardFooter className="px-6 pb-5 pt-2">
-        <Button variant="ghost" size="sm" asChild className="px-0 gap-1.5 text-primary hover:bg-transparent">
-          <Link href={`/categories/${slug}`}>
-            Explore {name}
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-          </Link>
-        </Button>
-      </CardFooter>
-    </Card>
+
+        <div className="space-y-1">
+          <h2 className="font-semibold text-base text-foreground group-hover:text-primary transition-colors">
+            {name}
+          </h2>
+          <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+            {description || `Browse verified ${name} specialists near you.`}
+          </p>
+        </div>
+      </div>
+
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+        Explore {name}
+        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+      </span>
+    </Link>
   );
 }

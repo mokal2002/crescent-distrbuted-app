@@ -299,44 +299,81 @@ export function BookingWidget({
   }
 
   return (
-    <Card className="sticky top-24 shadow-lg border-primary/15">
-      <CardHeader className="pb-4 border-b">
-        <div className="flex items-baseline justify-between">
+    <Card className="py-0 gap-0 sticky top-24 rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+      <CardHeader className="space-y-3 border-b border-border px-5 py-4">
+        <div className="flex items-baseline justify-between gap-2">
           <div>
-            {priceType === "STARTING_FROM" && (
-              <span className="text-xs font-medium text-muted-foreground block">Starting from</span>
-            )}
-            <span className="text-3xl font-bold">{formatCurrency(displayTotal)}</span>
+            <span className="text-xs text-muted-foreground block mb-0.5">
+              {priceType === "STARTING_FROM"
+                ? "Starting from"
+                : priceType === "HOURLY"
+                  ? "Estimated total"
+                  : "Base service fee"}
+            </span>
+            <span className="text-2xl font-bold font-mono tabular-nums tracking-tight text-foreground">
+              {formatCurrency(displayTotal)}
+            </span>
             {priceType === "HOURLY" && (
-              <span className="text-sm text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {" "}
                 ({formatCurrency(price)}/hr × {bookedHours}h)
               </span>
             )}
           </div>
           {instantBooking && priceType !== "STARTING_FROM" && (
-            <Badge className="bg-emerald-500 text-white gap-1">
-              <Zap className="h-3 w-3" /> Instant Book
+            <Badge variant="secondary" className="gap-1 rounded-sm font-medium">
+              <Zap className="h-3 w-3 text-primary" /> Instant Book
             </Badge>
           )}
         </div>
         {priceType === "STARTING_FROM" && (
-          <p className="text-xs text-amber-600 dark:text-amber-400 pt-1">
+          <p className="text-xs text-amber-700 dark:text-amber-400">
             Estimate only — final quote is confirmed by the provider before payment.
           </p>
         )}
-        <CardTitle className="text-sm font-normal text-muted-foreground flex items-center gap-1.5 pt-1">
-          <Clock className="h-4 w-4" /> Estimated duration:{" "}
-          {priceType === "HOURLY" ? bookedHours * 60 : durationMinutes} mins
+        <CardTitle className="text-xs font-normal text-muted-foreground flex items-center justify-between pt-1 border-t border-border/60">
+          <span className="flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5" /> Estimated duration
+          </span>
+          <span className="font-medium text-foreground tabular-nums">
+            {priceType === "HOURLY" ? bookedHours * 60 : durationMinutes} mins
+          </span>
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="pt-5">
+      <CardContent className="p-5">
         <form onSubmit={handleBook} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="booking-date" className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" /> Select Date
+          <div className="space-y-2">
+            <Label htmlFor="booking-date" className="flex items-center gap-1.5 text-sm font-medium">
+              <Calendar className="h-3.5 w-3.5 text-primary" /> Select Date
             </Label>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[1, 2, 3, 4].map((offset) => {
+                const d = new Date();
+                d.setDate(d.getDate() + offset);
+                const iso = d.toISOString().split("T")[0];
+                const dayName = d.toLocaleDateString("en-IN", { weekday: "short" });
+                const dayNum = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+                const selected = date === iso;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => setDate(iso)}
+                    className={`min-h-[52px] p-1.5 rounded-md border text-center flex flex-col items-center justify-center transition-colors ${
+                      selected
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-muted/40 text-foreground border-border hover:bg-muted"
+                    }`}
+                  >
+                    <span className={`text-[11px] ${selected ? "text-primary-foreground/90" : "text-muted-foreground"}`}>
+                      {dayName}
+                    </span>
+                    <span className="text-xs font-semibold tabular-nums">{dayNum}</span>
+                  </button>
+                );
+              })}
+            </div>
             <Input
               id="booking-date"
               type="date"
@@ -344,16 +381,17 @@ export function BookingWidget({
               min={new Date().toISOString().split("T")[0]}
               onChange={(e) => setDate(e.target.value)}
               required
+              className="h-10 rounded-md border-border bg-background"
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>Select Time Slot</Label>
+              <Label className="text-sm font-medium">Select Time Slot</Label>
               {availLoading && <span className="text-[11px] text-muted-foreground">Checking availability...</span>}
             </div>
             {isHoliday && (
-              <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+              <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>Provider is on holiday on {date}. Please select another date.</span>
               </div>
@@ -366,22 +404,22 @@ export function BookingWidget({
                   disabled={!s.available}
                   title={s.reason || ""}
                   onClick={() => setTimeSlot(s.timeSlot)}
-                  className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium transition-colors text-left ${
+                  className={`min-h-11 rounded-md border px-3 py-2 text-xs font-medium transition-colors text-left tabular-nums ${
                     !s.available
-                      ? "opacity-45 cursor-not-allowed bg-muted/50 line-through"
+                      ? "opacity-45 cursor-not-allowed bg-muted/50 border-border line-through"
                       : timeSlot === s.timeSlot
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "hover:bg-muted"
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "bg-muted/40 border-border hover:bg-muted text-foreground"
                   }`}
                 >
                   <div>{s.timeSlot}</div>
                   {s.available &&
                     typeof s.availableCapacity === "number" &&
                     s.availableCapacity > 0 && (
-                      <div className="text-[10px] font-normal text-muted-foreground">
+                      <div className={`text-[10px] font-normal ${timeSlot === s.timeSlot ? "text-primary-foreground/85" : "text-muted-foreground"}`}>
                         {s.availableCapacity === 1
-                          ? "1 appointment available"
-                          : `${s.availableCapacity} appointments available`}
+                          ? "1 slot left"
+                          : `${s.availableCapacity} slots left`}
                       </div>
                     )}
                   {!s.available && s.reason && (
@@ -399,7 +437,7 @@ export function BookingWidget({
                 id="booked-hours"
                 value={bookedHours}
                 onChange={(e) => setBookedHours(Number(e.target.value))}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                className="flex h-10 w-full rounded-md border border-border bg-background px-3 py-1 text-sm"
               >
                 {[1, 2, 3, 4, 5, 6, 8].map((h) => (
                   <option key={h} value={h}>
@@ -411,12 +449,12 @@ export function BookingWidget({
           )}
 
           {isRemote ? (
-            <div className="flex items-start gap-2.5 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-700 dark:text-blue-300">
+            <div className="flex items-start gap-2.5 rounded-md border border-sky-200 dark:border-sky-900 bg-sky-100/70 dark:bg-sky-950/60 p-3 text-xs text-sky-950 dark:text-sky-200">
               <Globe className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold">Remote Service</p>
-                <p className="text-muted-foreground">
-                  No onsite address or PIN code is required for this booking.
+                <p className="font-semibold">Remote Session</p>
+                <p className="opacity-85">
+                  No physical address or PIN code required for remote sessions.
                 </p>
               </div>
             </div>

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatDate } from "@/lib/format";
+import { getStitchServicePhoto } from "@/lib/service-images";
 
 export const dynamic = "force-dynamic";
 
@@ -95,36 +96,43 @@ export default async function ServiceDetailPage({
     .filter((s) => s.id !== service.id)
     .slice(0, 4);
 
+  const rawGallery = service.gallery?.[0];
+  const isLegacyStock =
+    !rawGallery ||
+    rawGallery.startsWith("/images/service-thumb") ||
+    rawGallery.startsWith("/images/services/");
+  const coverImage =
+    rawGallery && !isLegacyStock
+      ? rawGallery
+      : getStitchServicePhoto({
+          slug: service.slug,
+          categorySlug: service.category.slug,
+          deliveryType: service.deliveryType,
+          title: service.title,
+        });
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Navbar user={user} />
 
-      <main className="flex-1 public-container py-8">
+      <main className="flex-1 public-container py-6 md:py-8">
         <Link
           href="/services"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-5"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Services
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-8 space-y-6">
             {/* Gallery */}
-            <div className="overflow-hidden rounded-2xl border bg-muted aspect-[16/9]">
-              {service.gallery[0] ? (
-                <img
-                  src={service.gallery[0]}
-                  alt={service.title}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 via-muted to-accent/40">
-                  <span className="text-lg font-semibold text-muted-foreground">
-                    {service.category.name}
-                  </span>
-                </div>
-              )}
+            <div className="overflow-hidden rounded-xl border border-border bg-muted aspect-[16/9] max-h-[360px] w-full">
+              <img
+                src={coverImage}
+                alt={service.title}
+                className="h-full w-full object-cover"
+              />
             </div>
 
             {/* Header */}
@@ -134,8 +142,8 @@ export default async function ServiceDetailPage({
                 <Badge
                   className={
                     service.deliveryType === "REMOTE"
-                      ? "bg-blue-600 text-white gap-1"
-                      : "bg-emerald-600 text-white gap-1"
+                      ? "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200 border-0 gap-1"
+                      : "bg-secondary text-secondary-foreground border-0 gap-1"
                   }
                 >
                   {service.deliveryType === "REMOTE" ? (
@@ -302,7 +310,7 @@ export default async function ServiceDetailPage({
           </div>
 
           {/* Right Booking Sidebar */}
-          <div>
+          <div className="lg:col-span-4">
             <BookingWidget
               serviceId={service.id}
               deliveryType={service.deliveryType}
