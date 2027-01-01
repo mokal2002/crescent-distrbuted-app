@@ -148,6 +148,16 @@ test.describe("Crescent Full Interactive Workflows", () => {
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/\/dashboard/);
 
+    // Default Provider landing page is Overview
+    await expect(page.getByText("Pending Requests")).toBeVisible();
+    await expect(page.getByText("Quick Actions")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Bookings" }).click();
+    await expect(page.getByRole("button", { name: "Details" }).first()).toBeVisible();
+
+    await page.getByRole("tab", { name: "Service Areas" }).click();
+    await expect(page.getByText("Service Areas & PIN Coverage")).toBeVisible();
+
     await page.getByRole("tab", { name: "Services" }).click();
     await expect(page.getByText("My Services")).toBeVisible();
     await page.screenshot({ path: `${SHOT_DIR}/dashboard-provider.png` });
@@ -418,6 +428,7 @@ test.describe("Crescent Full Interactive Workflows", () => {
     await page.fill("#password", QA_PASS);
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL(/\/dashboard/);
+    await page.goto("/dashboard?tab=bookings");
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });

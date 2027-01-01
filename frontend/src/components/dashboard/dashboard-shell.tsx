@@ -59,7 +59,7 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
   const searchParams = useSearchParams();
   const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
   const isProvider = user.role === "PROVIDER";
-  const activeTab = searchParams.get("tab") || (isAdmin ? "admin" : "bookings");
+  const activeTab = searchParams.get("tab") || (isAdmin ? "admin" : isProvider ? "overview" : "bookings");
 
   const navigateTab = (next: string) =>
     router.replace(`/dashboard?tab=${encodeURIComponent(next)}`, { scroll: false });
