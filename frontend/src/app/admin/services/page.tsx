@@ -178,9 +178,63 @@ export default function AdminServicesPage() {
 
           {loading ? (
             <p className="text-sm text-muted-foreground py-8 text-center">Loading services...</p>
+          ) : services.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">No services match your filters.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <>
+              {/* Mobile Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden">
+                {services.map((s) => (
+                  <div key={s.id} className="rounded-xl border border-border bg-card p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-sm line-clamp-2">{s.title}</p>
+                      <Badge
+                        variant={
+                          s.status === "PUBLISHED"
+                            ? "default"
+                            : s.status === "PENDING"
+                              ? "secondary"
+                              : "outline"
+                        }
+                        className="text-[10px] shrink-0"
+                      >
+                        {s.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {s.provider.businessName || s.provider.name} · {s.category.name}
+                    </p>
+                    <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        {formatCurrency(s.price)}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs"
+                          onClick={() =>
+                            patchService(
+                              s.id,
+                              { status: s.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED" },
+                              s.status === "PUBLISHED" ? "Service unpublished" : "Service published"
+                            )
+                          }
+                        >
+                          {s.status === "PUBLISHED" ? "Unpublish" : "Publish"}
+                        </Button>
+                        <Button size="sm" variant="ghost" asChild className="h-8 px-2 text-xs">
+                          <Link href={`/admin/services/${s.id}/edit`}>Edit</Link>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Service</TableHead>
@@ -282,7 +336,8 @@ export default function AdminServicesPage() {
                   ))}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </>
           )}
 
           {totalPages > 1 && (

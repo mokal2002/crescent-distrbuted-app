@@ -93,14 +93,22 @@ interface OverviewData {
 export default function SuperAdminOverviewPage() {
   const [range, setRange] = useState("30d");
   const [data, setData] = useState<OverviewData | null>(null);
+  const [recentLogs, setRecentLogs] = useState<
+    Array<{ id: string; action: string; entity: string | null; createdAt: string; actor?: { name?: string | null } | null }>
+  >([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const t = setTimeout(() => {
       setLoading(true);
-      fetch(`/api/admin/overview?range=${range}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => setData(d))
+      Promise.all([
+        fetch(`/api/admin/overview?range=${range}`).then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/admin/audit-logs?limit=4").then((r) => (r.ok ? r.json() : null)),
+      ])
+        .then(([ov, logs]) => {
+          setData(ov);
+          setRecentLogs((logs?.logs || []).slice(0, 4));
+        })
         .finally(() => setLoading(false));
     }, 0);
     return () => clearTimeout(t);
@@ -248,6 +256,93 @@ export default function SuperAdminOverviewPage() {
                 </CardContent>
               </Card>
             </Link>
+          </div>
+
+          {/* Stitch A1 Operational Summary: Pending Verifications & Recent Platform Activity */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card className="rounded-2xl border-border/80 shadow-xs">
+              <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+                <CardTitle className="text-base font-semibold">Pending verifications</CardTitle>
+                <Link href="/admin/verifications" className="text-xs font-medium text-primary hover:underline">
+                  Manage all →
+                </Link>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {(m?.pendingVerifications ?? 0) === 0 ? (
+                  <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        No pending verification requests
+                      </span>
+                      <Badge variant="secondary" className="text-[10px]">
+                        CLEAR
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {m?.activeProviders ?? 0} active verified providers across the marketplace.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        {m?.pendingVerifications} verification{m?.pendingVerifications === 1 ? "" : "s"} awaiting review
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Review provider documents and PIN coverage.
+                      </p>
+                    </div>
+                    <Button size="sm" asChild>
+                      <Link href="/admin/verifications">Review</Link>
+                    </Button>
+                  </div>
+                )}
+                <Button variant="outline" size="sm" asChild className="w-full">
+                  <Link href="/admin/providers">View Verified Providers</Link>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-2xl border-border/80 shadow-xs">
+              <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+                <CardTitle className="text-base font-semibold">Recent platform activity</CardTitle>
+                <Link href="/admin/transactions" className="text-xs font-medium text-primary hover:underline">
+                  Finance queue →
+                </Link>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {recentLogs.length === 0 ? (
+                  <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-foreground">No recent audit events</span>
+                      <Badge variant="outline" className="text-[10px] font-mono">
+                        0 EVENTS
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Administrative actions, verifications, and refunds will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  recentLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-foreground truncate">{log.action}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {log.actor?.name || "System"} · {log.entity || "Platform"}
+                        </p>
+                      </div>
+                      <span className="text-[11px] text-muted-foreground font-mono shrink-0">
+                        {formatDate(log.createdAt)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
           </div>
 
           {/* Real Database Activity Charts */}

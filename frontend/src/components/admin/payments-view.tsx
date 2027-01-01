@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Download, CheckCircle2, XCircle } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
@@ -95,6 +96,28 @@ export function PaymentsView({
         }
       />
 
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { label: "Transactions", href: "/admin/transactions", active: view === "transactions" },
+          { label: "Bank Transfers", href: "/admin/bank-transfers", active: view === "bank-transfers" },
+          { label: "Cash on Delivery", href: "/admin/cod", active: view === "cod" },
+          { label: "Refunds", href: "/admin/refunds", active: false },
+          { label: "Payouts", href: "/admin/payouts", active: false },
+        ].map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`min-h-[36px] px-3.5 rounded-full text-xs font-medium inline-flex items-center transition-colors ${
+              item.active
+                ? "bg-primary text-primary-foreground"
+                : "bg-card border border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
+
       <Card className="rounded-2xl border-border/80 shadow-xs">
         <CardContent className="p-5">
           {loading ? (
@@ -102,7 +125,41 @@ export function PaymentsView({
           ) : payments.length === 0 ? (
             <p className="text-sm text-muted-foreground py-8 text-center">No records found.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Mobile Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden mb-4">
+                {payments.map((p) => (
+                  <div key={p.id} className="rounded-xl border border-border bg-card p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-muted-foreground">{p.booking.bookingNumber}</span>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {p.status}
+                      </Badge>
+                    </div>
+                    <p className="font-semibold text-sm line-clamp-1">{p.booking.service.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {p.user.name} · {p.method}
+                    </p>
+                    <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        {formatCurrency(p.amount)}
+                      </span>
+                      {allowVerify && p.status === "PENDING" && (
+                        <div className="flex items-center gap-1">
+                          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => verify(p.id, "PAID")}>
+                            Verify
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" onClick={() => verify(p.id, "FAILED")}>
+                            Reject
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -150,6 +207,7 @@ export function PaymentsView({
                   ))}
                 </TableBody>
               </Table>
+              </div>
               {totalPages > 1 && (
                 <div className="flex items-center justify-end gap-2 mt-4">
                   <Button
@@ -181,7 +239,7 @@ export function PaymentsView({
                   </Button>
                 </div>
               )}
-            </div>
+            </>
           )}
         </CardContent>
       </Card>

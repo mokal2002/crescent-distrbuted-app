@@ -46,16 +46,75 @@ const iconMap: Record<AdminNavGroup["iconName"], React.ComponentType<{ className
   Settings,
 };
 
+const CORE_ADMIN_TABS = [
+  { label: "Overview", href: "/admin", match: (p: string) => p === "/admin" },
+  {
+    label: "Providers",
+    href: "/admin/providers",
+    match: (p: string) => p.startsWith("/admin/providers") || p.startsWith("/admin/verifications"),
+  },
+  {
+    label: "Users",
+    href: "/admin/users",
+    match: (p: string) => p.startsWith("/admin/users") || p.startsWith("/admin/customers"),
+  },
+  { label: "Services", href: "/admin/services", match: (p: string) => p.startsWith("/admin/services") },
+  { label: "Bookings", href: "/admin/bookings", match: (p: string) => p.startsWith("/admin/bookings") },
+  {
+    label: "Finance & Refunds",
+    href: "/admin/transactions",
+    match: (p: string) =>
+      p.startsWith("/admin/transactions") ||
+      p.startsWith("/admin/refunds") ||
+      p.startsWith("/admin/bank-transfers") ||
+      p.startsWith("/admin/cod") ||
+      p.startsWith("/admin/payouts"),
+  },
+];
+
+const MOBILE_ADMIN_TABS = [
+  { label: "Overview", href: "/admin", icon: LayoutDashboard, match: (p: string) => p === "/admin" },
+  {
+    label: "Providers",
+    href: "/admin/providers",
+    icon: Store,
+    match: (p: string) => p.startsWith("/admin/providers") || p.startsWith("/admin/verifications"),
+  },
+  { label: "Services", href: "/admin/services", icon: FileText, match: (p: string) => p.startsWith("/admin/services") },
+  { label: "Bookings", href: "/admin/bookings", icon: CalendarCheck, match: (p: string) => p.startsWith("/admin/bookings") },
+  {
+    label: "Finance",
+    href: "/admin/transactions",
+    icon: Wallet,
+    match: (p: string) =>
+      p.startsWith("/admin/transactions") ||
+      p.startsWith("/admin/refunds") ||
+      p.startsWith("/admin/payouts"),
+  },
+];
+
 function SidebarContent({
   pathname,
+  role,
   onNavigate,
 }: {
   pathname: string;
+  role: string;
   onNavigate?: () => void;
 }) {
+  const isSuperAdmin = role === "SUPER_ADMIN";
+  const visibleGroups = useMemo(
+    () =>
+      ADMIN_NAV_GROUPS.map((g) => ({
+        ...g,
+        items: g.items.filter((item) => isSuperAdmin || item.href !== "/admin/roles"),
+      })),
+    [isSuperAdmin]
+  );
+
   const initialOpen = useMemo(() => {
     const map: Record<string, boolean> = {};
-    for (const g of ADMIN_NAV_GROUPS) {
+    for (const g of visibleGroups) {
       map[g.id] = g.items.some(
         (item) => pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href))
       );
@@ -64,7 +123,7 @@ function SidebarContent({
       map["overview"] = true;
     }
     return map;
-  }, [pathname]);
+  }, [pathname, visibleGroups]);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(initialOpen);
 
@@ -81,16 +140,18 @@ function SidebarContent({
           </div>
           <div>
             <span className="font-bold tracking-tight text-base block leading-none">Crescent</span>
-            <span className="text-[11px] text-muted-foreground font-medium">Super Admin</span>
+            <span className="text-[11px] text-muted-foreground font-medium">
+              {isSuperAdmin ? "Super Admin" : "Admin"}
+            </span>
           </div>
         </Link>
         <Badge variant="secondary" className="text-[10px]">
-          ADMIN
+          {isSuperAdmin ? "SUPER ADMIN" : "ADMIN"}
         </Badge>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
-        {ADMIN_NAV_GROUPS.map((group) => {
+        {visibleGroups.map((group) => {
           const Icon = iconMap[group.iconName];
           const isOpen = Boolean(openGroups[group.id]);
           const hasActive = group.items.some(
@@ -177,9 +238,11 @@ export function AdminShell({
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
+    const isSuperAdmin = user.role === "SUPER_ADMIN";
     const matches: { label: string; group: string; href: string }[] = [];
     for (const g of ADMIN_NAV_GROUPS) {
       for (const item of g.items) {
+        if (!isSuperAdmin && item.href === "/admin/roles") continue;
         if (
           item.label.toLowerCase().includes(q) ||
           g.label.toLowerCase().includes(q) ||
@@ -190,14 +253,14 @@ export function AdminShell({
       }
     }
     return matches.slice(0, 8);
-  }, [query]);
+  }, [query, user.role]);
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-clip">
       <div className="app-shell-container min-h-screen flex lg:border-x lg:border-border/60">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:block w-64 shrink-0 border-r border-border/80 bg-card sticky top-0 h-screen">
-          <SidebarContent pathname={pathname} />
+          <SidebarContent pathname={pathname} role={user.role} />
         </aside>
 
         {/* Main Content Area */}
@@ -211,7 +274,7 @@ export function AdminShell({
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="p-0 w-[85vw] max-w-72">
-                <SidebarContent pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+                <SidebarContent pathname={pathname} role={user.role} onNavigate={() => setMobileOpen(false)} />
               </SheetContent>
             </Sheet>
 
@@ -264,9 +327,59 @@ export function AdminShell({
           </div>
         </header>
 
-          <main className="flex-1 px-4 py-5 md:p-6 lg:p-8 w-full min-w-0 space-y-6">
+          {/* Tablet Horizontal Admin Subnav */}
+          <nav
+            aria-label="Admin sections"
+            className="hidden md:flex lg:hidden items-center gap-1.5 overflow-x-auto border-b border-border/80 bg-card px-6 py-2.5"
+          >
+            {CORE_ADMIN_TABS.map((tab) => {
+              const active = tab.match(pathname);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  className={cn(
+                    "whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+                    active
+                      ? "bg-secondary text-secondary-foreground font-semibold"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                  )}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <main className="flex-1 px-4 pt-5 pb-24 md:p-6 lg:p-8 w-full min-w-0 space-y-6">
             {children}
           </main>
+
+          {/* Mobile Fixed Admin Bottom Nav */}
+          <nav
+            aria-label="Admin mobile navigation"
+            className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card md:hidden"
+          >
+            <div className="grid grid-cols-5 px-1 pb-[env(safe-area-inset-bottom)]">
+              {MOBILE_ADMIN_TABS.map((tab) => {
+                const active = tab.match(pathname);
+                const Icon = tab.icon;
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    className={cn(
+                      "flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+                      active ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{tab.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
         </div>
       </div>
     </div>

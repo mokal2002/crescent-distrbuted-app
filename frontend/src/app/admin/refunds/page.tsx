@@ -96,8 +96,49 @@ export default function AdminRefundsPage() {
               description="Customer refund requests and dispute claims will appear here."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <>
+              {/* Mobile Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden">
+                {refunds.map((r) => (
+                  <div key={r.id} className="rounded-xl border border-border bg-card p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sm">{r.user.name}</span>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {r.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground line-clamp-2">{r.reason}</p>
+                    <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        {formatCurrency(r.amount)}
+                      </span>
+                      {r.status === "PENDING" && (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs"
+                            onClick={() => setActionTarget({ id: r.id, status: "PROCESSED" })}
+                          >
+                            Process
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 text-xs text-destructive"
+                            onClick={() => setActionTarget({ id: r.id, status: "REJECTED" })}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Customer</TableHead>
@@ -147,8 +188,9 @@ export default function AdminRefundsPage() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </div>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

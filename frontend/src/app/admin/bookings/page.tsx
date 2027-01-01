@@ -190,9 +190,39 @@ export default function AdminBookingsPage() {
 
           {loading ? (
             <p className="text-sm text-muted-foreground py-8 text-center">Loading bookings...</p>
+          ) : bookings.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">No bookings found.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <>
+              {/* Mobile Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden">
+                {bookings.map((b) => (
+                  <div key={b.id} className="rounded-xl border border-border bg-card p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-muted-foreground">{b.bookingNumber}</span>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {b.status}
+                      </Badge>
+                    </div>
+                    <p className="font-semibold text-sm line-clamp-2">{b.service.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {b.customer.name} → {b.provider.businessName || b.provider.name}
+                    </p>
+                    <div className="flex items-center justify-between pt-2 border-t border-border/60 text-xs">
+                      <span className="font-mono font-semibold tabular-nums">
+                        {formatCurrency(b.totalPrice)}
+                      </span>
+                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setDetail(b)}>
+                        Details
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Booking #</TableHead>
@@ -242,7 +272,8 @@ export default function AdminBookingsPage() {
                   ))}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </>
           )}
 
           {totalPages > 1 && (
