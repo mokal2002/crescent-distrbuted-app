@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Star, CheckCircle2, Phone, Mail, ShieldCheck, ArrowLeft, Globe } from "lucide-react";
-import { getSsrSessionUser, ssrApiGet, type SsrServiceCardItem } from "@/lib/ssr-api";
+import { getSsrSelectedLocation, getSsrSessionUser, ssrApiGet, type SsrServiceCardItem } from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { BookingWidget } from "@/components/booking-widget";
 import { MessageProviderButton } from "@/components/message-provider-button";
 import { ServiceCard } from "@/components/service-card";
+import { ServiceLocationBanner } from "@/components/location/service-location-banner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -73,8 +74,9 @@ export default async function ServiceDetailPage({
     }>;
   }
 
-  const [user, serviceRes] = await Promise.all([
+  const [user, selectedLocation, serviceRes] = await Promise.all([
     getSsrSessionUser(),
+    getSsrSelectedLocation(),
     ssrApiGet<{ service: SsrServiceDetail }>(`/services/${encodeURIComponent(slug)}`, {
       forwardSessionCookie: true,
     }),
@@ -89,7 +91,13 @@ export default async function ServiceDetailPage({
   const relatedRes = service.category?.slug
     ? await ssrApiGet<{
         services: SsrServiceCardItem[];
-      }>(`/services?category=${encodeURIComponent(service.category.slug)}&limit=5`)
+      }>(
+        `/services?category=${encodeURIComponent(service.category.slug)}&limit=5${
+          selectedLocation?.pinCode
+            ? `&pinCode=${encodeURIComponent(selectedLocation.pinCode)}`
+            : ""
+        }`
+      )
     : null;
 
   const relatedServices = (relatedRes?.data?.services ?? [])
@@ -176,6 +184,13 @@ export default async function ServiceDetailPage({
               </div>
               <h1 className="text-3xl font-bold tracking-tight">{service.title}</h1>
             </div>
+
+            <ServiceLocationBanner
+              serviceSlug={service.slug}
+              deliveryType={service.deliveryType}
+              initialPinCode={selectedLocation?.pinCode}
+              effectivePinCodes={service.effectivePinCodes ?? []}
+            />
 
             {/* Description */}
             <Card className="rounded-2xl border-border/80 shadow-xs">

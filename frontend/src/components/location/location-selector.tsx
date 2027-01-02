@@ -1,23 +1,40 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { ChevronDown, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatLocationDisplay } from "@/lib/location-client";
 import type { SavedAddressItem } from "@/components/dashboard/saved-addresses-panel";
 import { useLocationContext } from "./location-context";
 import { LocationPickerDialog } from "./location-picker-dialog";
+import { FirstVisitPinModal } from "./first-visit-pin-modal";
 
 export function LocationSelector({
   isLoggedIn,
+  userRole,
 }: {
   isLoggedIn: boolean;
+  userRole?: string;
 }) {
-  const { location, setLocation, pickerOpen, setPickerOpen } = useLocationContext();
+  const pathname = usePathname();
+  const {
+    location,
+    hydrated,
+    setLocation,
+    pickerOpen,
+    setPickerOpen,
+    firstVisitOpen,
+    setFirstVisitOpen,
+    isPromptDismissedInSession,
+  } = useLocationContext();
   const syncedUserRef = useRef(false);
+  const autoPromptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isNonCustomerDashboardRole =
+    userRole === "STAFF" || userRole === "ADMIN" || userRole === "SUPER_ADMIN";
 
   useEffect(() => {
-    if (!isLoggedIn || location || syncedUserRef.current) return;
+    if (!isLoggedIn || userRole !== "CUSTOMER" || location || syncedUserRef.current) return;
     syncedUserRef.current = true;
     let active = true;
     fetch("/api/addresses")
@@ -42,9 +59,34 @@ export function LocationSelector({
     return () => {
       active = false;
     };
-  }, [isLoggedIn, location, setLocation]);
+  }, [isLoggedIn, userRole, location, setLocation]);
 
-  const displayText = formatLocationDisplay(location);
+  useEffect(() => {
+    if (!hydrated || pathname !== "/") return;
+    if (location || pickerOpen || isNonCustomerDashboardRole || isPromptDismissedInSession()) {
+      return;
+    }
+    autoPromptTimerRef.current = setTimeout(() => {
+      setFirstVisitOpen(true);
+    }, 900);
+    return () => {
+      if (autoPromptTimerRef.current) {
+        clearTimeout(autoPromptTimerRef.current);
+      }
+    };
+  }, [
+    hydrated,
+    pathname,
+    location,
+    pickerOpen,
+    isNonCustomerDashboardRole,
+    isPromptDismissedInSession,
+    setFirstVisitOpen,
+  ]);
+
+  const placeLabel = location
+    ? [location.area, location.city].filter(Boolean).join(", ") || location.label
+    : "";
 
   return (
     <>
@@ -53,17 +95,49 @@ export function LocationSelector({
         variant="outline"
         size="sm"
         data-testid="location-selector-trigger"
-        onClick={() => setPickerOpen(true)}
-        className="h-9 rounded-full border-border bg-muted/50 hover:bg-muted gap-1 sm:gap-1.5 text-left px-2 sm:px-3 max-w-[72px] min-[360px]:max-w-[100px] min-[390px]:max-w-[116px] sm:max-w-[150px] lg:max-w-[210px]"
+        onClick={() => {
+          if (autoPromptTimerRef.current) {
+            clearTimeout(autoPromptTimerRef.current);
+          }
+          setFirstVisitOpen(false);
+          setPickerOpen(true);
+        }}
+        className="h-10 rounded-full border-border bg-muted/50 hover:bg-muted gap-1 sm:gap-1.5 text-left px-1.5 min-[360px]:px-2.5 sm:px-3 max-w-[56px] min-[360px]:max-w-[92px] min-[390px]:max-w-[112px] sm:max-w-[140px] md:max-w-[110px] lg:max-w-[180px]"
       >
         <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
         <div className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-xs font-medium text-foreground">
-            {displayText}
-          </span>
+          {location ? (
+            <>
+              <span className="hidden sm:block text-[10px] text-muted-foreground leading-none">
+                Service location
+              </span>
+              <span className="block truncate text-xs font-medium text-foreground">
+                <span className="font-mono">{location.pinCode}</span>
+                {placeLabel && !placeLabel.includes(location.pinCode)
+                  ? ` — ${placeLabel}`
+                  : ""}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="hidden sm:block text-[10px] text-muted-foreground leading-none">
+                Location
+              </span>
+              <span className="block truncate text-xs font-medium text-foreground">
+                Enter PIN code
+              </span>
+              <span className="sr-only">Select your location</span>
+            </>
+          )}
         </div>
         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
       </Button>
+
+      <FirstVisitPinModal
+        open={firstVisitOpen}
+        onOpenChange={setFirstVisitOpen}
+        onOpenFullPicker={() => setPickerOpen(true)}
+      />
 
       <LocationPickerDialog
         open={pickerOpen}

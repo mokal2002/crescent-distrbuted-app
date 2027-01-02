@@ -60,4 +60,25 @@ export class LocationController {
       this.handleError(res, err, "Failed to resolve location", req.requestId);
     }
   }
+
+  @Get("serviceability")
+  @ApiOperation({ summary: "Check authoritative PIN-code serviceability for public discovery" })
+  async serviceability(
+    @Query("pinCode") pinCode: string | undefined,
+    @Query("serviceSlug") serviceSlug: string | undefined,
+    @Req() req: AuthRequest,
+    @Res() res: Response
+  ): Promise<void> {
+    try {
+      const clientIp = req.ip || "unknown";
+      const result = await this.locationService.checkServiceability(
+        pinCode,
+        serviceSlug,
+        clientIp
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      this.handleError(res, err, "Failed to verify PIN serviceability", req.requestId);
+    }
+  }
 }

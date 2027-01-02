@@ -80,7 +80,7 @@ export function Navbar({
                   key={link.href}
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  className={`whitespace-nowrap inline-flex items-center min-h-[44px] px-2.5 lg:px-3 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={`whitespace-nowrap inline-flex items-center min-h-[44px] px-2 lg:px-3 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     active
                       ? "bg-secondary text-secondary-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -97,7 +97,7 @@ export function Navbar({
           <form
             action="/services"
             method="GET"
-            className="hidden xl:block relative w-36 2xl:w-52"
+            className="hidden 2xl:block relative w-44"
           >
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <input
@@ -113,7 +113,7 @@ export function Navbar({
             />
           </form>
 
-          <LocationSelector isLoggedIn={Boolean(user)} />
+          <LocationSelector isLoggedIn={Boolean(user)} userRole={user?.role} />
           <ThemeToggle />
 
           {user ? (

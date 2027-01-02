@@ -66,8 +66,12 @@ export default async function HomePage({
         heroSubtitle: string;
       }>(`/public/home${homeQs ? `?${homeQs}` : ""}`),
       ssrApiGet<{ pagination?: { total?: number } }>("/services?limit=1&deliveryType=REMOTE"),
-      ssrApiGet<{ pagination?: { total?: number } }>("/services?limit=1&deliveryType=ONSITE"),
-      ssrApiGet<{ services?: SsrServiceCardItem[] }>("/services?limit=4&sort=newest"),
+      ssrApiGet<{ pagination?: { total?: number } }>(
+        `/services?limit=1&deliveryType=ONSITE${validPin ? `&pinCode=${encodeURIComponent(validPin)}` : location ? `&location=${encodeURIComponent(location)}` : ""}`
+      ),
+      ssrApiGet<{ services?: SsrServiceCardItem[] }>(
+        `/services?limit=4&sort=newest${homeQs ? `&${homeQs}` : ""}`
+      ),
       ssrApiGet<{
         providers?: Array<{ id: string; isVerifiedProvider: boolean }>;
       }>("/public/providers"),
