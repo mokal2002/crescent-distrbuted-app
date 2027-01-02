@@ -93,7 +93,17 @@ Production uses `docker-compose.yml` with TLS certificates in `./docker/certs`, 
      - `TOTP_ENCRYPTION_KEY`: a **separate** 32+ random character key (must not reuse `AUTH_SECRET`)
      - `TOTP_ENFORCEMENT_MODE`: `"optional"` for local testing or `"required"` for production-like admin 2FA
      - `TRUST_PROXY_HEADERS`: `"true"` behind Nginx (`docker-compose.staging.yml`), `"false"` for direct native `next dev`
-     - `CORS_ORIGIN`: `"http://localhost:3001"` (Docker stack) or `"http://localhost:3000"` (native)
+     - `CORS_ORIGIN`: `"http://localhost:3001,http://localhost:3002"` (Docker stack) or `"http://localhost:3000"` (native)
+       - **Testing from a phone on the same Wi-Fi LAN (local/staging only):**
+         1. Find your computer's active Wi-Fi IPv4 address on Windows (`ipconfig` under `Wireless LAN adapter Wi-Fi`, or `Get-NetIPAddress -AddressFamily IPv4`).
+         2. Add that origin to your gitignored `.env.staging` file (never commit machine-specific LAN IP addresses):
+            ```env
+            CORS_ORIGIN=http://localhost:3001,http://localhost:3002,http://<your-lan-ipv4>:3002
+            ```
+         3. Recreate `api-staging` so the updated allowlist takes effect without resetting databases or volumes:
+            ```bash
+            docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --no-deps --force-recreate api-staging
+            ```
    - **Next.js Frontend (`app`):**
      - `NEXT_PUBLIC_APP_URL`: `"http://localhost:3001"` (Docker stack) or `"http://localhost:3000"` (native)
      - `API_INTERNAL_URL`: `"http://api-staging:4000"` (Docker stack) or `"http://127.0.0.1:4000"` (native)
