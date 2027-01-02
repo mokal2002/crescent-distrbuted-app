@@ -27,20 +27,21 @@ test.describe("Phase 12B: Global Mobile Navigation & Responsive UX", () => {
     await expect(page.getByTestId("mobile-bottom-nav")).toBeHidden();
   });
 
-  test("Searchable mobile navigation drawer filters items and navigates cleanly", async ({
+  test("Searchable mobile menu page filters items and navigates cleanly", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
 
     const bottomNav = page.getByTestId("mobile-bottom-nav");
-    await bottomNav.getByRole("button", { name: "Menu" }).click();
+    await bottomNav.getByRole("link", { name: "Menu" }).click();
+    await expect(page).toHaveURL(/\/menu$/);
 
-    const searchInput = page.getByTestId("mobile-drawer-search");
+    const searchInput = page.getByTestId("mobile-menu-search");
     await expect(searchInput).toBeVisible();
     await searchInput.fill("Privacy");
 
-    const privacyLink = page.getByRole("link", { name: "Privacy Policy" });
+    const privacyLink = page.getByRole("link", { name: /Privacy Policy/i });
     await expect(privacyLink).toBeVisible();
     await privacyLink.click();
 

@@ -118,9 +118,9 @@ test.describe("Phase 10: Complete Mobile-First Responsive Suite (9 Viewports)", 
         expect(overflow, `Admin ${adminPath} overflow at ${vp.name}`).toBe(false);
       }
       if (vp.width < 1024) {
-        await page.getByRole("button", { name: "Open admin menu" }).click();
-        await expect(page.getByRole("dialog")).toBeVisible();
-        await page.keyboard.press("Escape");
+        await page.getByRole("link", { name: "Open admin menu" }).click();
+        await expect(page).toHaveURL(/\/admin\/menu$/);
+        await expect(page.getByTestId("mobile-menu-page")).toBeVisible();
       }
     }
   });

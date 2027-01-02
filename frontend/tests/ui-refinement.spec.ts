@@ -22,14 +22,15 @@ test.describe("UI Refinement: Navigation, Terminology & Category Carousel", () =
     await expect(nav.getByRole("link", { name: "Pros" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Requests" })).toHaveCount(0);
 
-    // Mobile sheet menu also omits Pros and Requests
+    // Mobile menu page also omits Pros and Requests
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "Open menu" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("link", { name: "Services" })).toBeVisible();
-    await expect(dialog.getByRole("link", { name: "Categories" })).toBeVisible();
-    await expect(dialog.getByRole("link", { name: "Pros" })).toHaveCount(0);
-    await expect(dialog.getByRole("link", { name: "Requests" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Open menu" }).click();
+    await expect(page).toHaveURL(/\/menu$/);
+    const menuPage = page.getByTestId("mobile-menu-page");
+    await expect(menuPage.getByRole("link", { name: /Browse Services/i })).toBeVisible();
+    await expect(menuPage.getByRole("link", { name: /Categories/i })).toBeVisible();
+    await expect(menuPage.getByRole("link", { name: /^Pros$/i })).toHaveCount(0);
+    await expect(menuPage.getByRole("link", { name: /^Requests$/i })).toHaveCount(0);
   });
 
   test("Public-facing terminology uses Services and Providers", async ({ page }) => {

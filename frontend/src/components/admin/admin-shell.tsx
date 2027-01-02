@@ -29,7 +29,6 @@ import { ADMIN_NAV_GROUPS, type AdminNavGroup } from "./admin-nav-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const iconMap: Record<AdminNavGroup["iconName"], React.ComponentType<{ className?: string }>> = {
@@ -270,7 +269,6 @@ export function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
 
   const searchResults = useMemo(() => {
@@ -305,16 +303,11 @@ export function AdminShell({
         <div className="flex-1 flex flex-col min-w-0">
           <header className="sticky top-0 z-30 h-16 border-b border-border/80 bg-card/90 backdrop-blur-md px-4 md:px-5 xl:px-6 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-md">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Open admin menu" className="lg:hidden shrink-0 h-11 w-11">
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="p-0 w-[85vw] max-w-72">
-                <SidebarContent pathname={pathname} role={user.role} onNavigate={() => setMobileOpen(false)} />
-              </SheetContent>
-            </Sheet>
+            <Button variant="ghost" size="icon" asChild className="lg:hidden shrink-0 h-11 w-11">
+              <Link href="/admin/menu" aria-label="Open admin menu">
+                <Menu className="h-5 w-5" />
+              </Link>
+            </Button>
 
             <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -416,14 +409,19 @@ export function AdminShell({
                   </Link>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className="flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              <Link
+                href="/admin/menu"
+                aria-current={pathname === "/admin/menu" ? "page" : undefined}
+                className={cn(
+                  "flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors active:scale-95 motion-reduce:active:scale-100",
+                  pathname === "/admin/menu"
+                    ? "text-primary font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
               >
                 <Menu className="h-4 w-4 shrink-0" />
                 <span>Menu</span>
-              </button>
+              </Link>
             </div>
           </nav>
         </div>

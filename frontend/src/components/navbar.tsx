@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import {
   Menu,
   LogOut,
@@ -21,12 +21,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/brand-logo";
 import { LocationSelector } from "@/components/location/location-selector";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
-import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
 import { toast } from "sonner";
 
 export interface NavUser {
@@ -53,7 +51,6 @@ export function Navbar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -181,18 +178,18 @@ export function Navbar({
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setOpen(true)}
+            asChild
             className="md:hidden h-10 w-10"
-            aria-label="Open menu"
           >
-            <Menu className="h-5 w-5" />
+            <Link href="/menu" aria-label="Open menu">
+              <Menu className="h-5 w-5" />
+            </Link>
           </Button>
         </div>
       </div>
     </header>
     <Suspense fallback={null}>
-      <MobileNavDrawer open={open} onOpenChange={setOpen} user={user} />
-      <MobileBottomNav user={user} onOpenMenu={() => setOpen(true)} />
+      <MobileBottomNav user={user} />
     </Suspense>
     </>
   );
