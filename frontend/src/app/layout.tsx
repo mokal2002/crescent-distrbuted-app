@@ -42,7 +42,16 @@ export default function RootLayout({
         >
           <LocationProvider>
             {children}
-            <Toaster richColors position="top-right" />
+            <Toaster
+              richColors
+              position="bottom-center"
+              offset={{ bottom: 24 }}
+              mobileOffset={{
+                bottom: "calc(4.75rem + env(safe-area-inset-bottom))",
+                left: 16,
+                right: 16,
+              }}
+            />
           </LocationProvider>
         </ThemeProvider>
       </body>

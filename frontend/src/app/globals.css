@@ -118,6 +118,11 @@ body {
   body {
     padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
   }
+
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
+    max-width: calc(100vw - 2rem);
+  }
 }
 
 @layer utilities {
