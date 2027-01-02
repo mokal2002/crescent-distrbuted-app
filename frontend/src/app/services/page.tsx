@@ -9,6 +9,7 @@ import {
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { ServiceCard } from "@/components/service-card";
+import { MobileFilterDrawer } from "@/components/services/mobile-filter-drawer";
 import { EmptyStateCard } from "@/components/cards/empty-state-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,47 +111,62 @@ export default async function ServicesPage({
             </p>
           </div>
 
-          <div
-            role="group"
-            aria-label="Delivery mode quick filter"
-            className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0"
-          >
-            <Link
-              href={buildFilterHref({ deliveryType: undefined })}
-              className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
-                !deliveryType
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
-              }`}
+          <div className="flex items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label="Delivery mode quick filter"
+              className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0"
             >
-              All
-            </Link>
-            <Link
-              href={buildFilterHref({ deliveryType: "REMOTE" })}
-              className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
-                deliveryType === "REMOTE"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Remote
-            </Link>
-            <Link
-              href={buildFilterHref({ deliveryType: "ONSITE" })}
-              className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
-                deliveryType === "ONSITE"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Onsite
-            </Link>
+              <Link
+                href={buildFilterHref({ deliveryType: undefined })}
+                className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
+                  !deliveryType
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                All
+              </Link>
+              <Link
+                href={buildFilterHref({ deliveryType: "REMOTE" })}
+                className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
+                  deliveryType === "REMOTE"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Remote
+              </Link>
+              <Link
+                href={buildFilterHref({ deliveryType: "ONSITE" })}
+                className={`min-h-[38px] px-4 rounded-full text-xs font-medium inline-flex items-center shrink-0 transition-colors ${
+                  deliveryType === "ONSITE"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Onsite
+              </Link>
+            </div>
+            <MobileFilterDrawer
+              categories={categories}
+              initialValues={{
+                q,
+                location,
+                pinCode,
+                category,
+                deliveryType,
+                minPrice: params.minPrice || "",
+                maxPrice: params.maxPrice || "",
+                sort,
+              }}
+            />
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          {/* Filters Sidebar */}
-          <aside className="lg:col-span-3">
+          {/* Filters Sidebar (Desktop) */}
+          <aside className="hidden lg:block lg:col-span-3">
             <Card className="py-0 gap-0 rounded-xl border-border bg-card shadow-xs lg:sticky lg:top-24">
               <CardHeader className="flex-row items-center justify-between space-y-0 px-5 py-4">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold">

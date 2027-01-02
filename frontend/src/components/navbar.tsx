@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import {
   Menu,
   LogOut,
@@ -25,6 +25,8 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/s
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/brand-logo";
 import { LocationSelector } from "@/components/location/location-selector";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
 import { toast } from "sonner";
 
 export interface NavUser {
@@ -61,6 +63,7 @@ export function Navbar({
   }
 
   return (
+    <>
     <header className="sticky top-0 z-50 w-full border-b border-border bg-card overflow-x-clip">
       <div className="public-container flex min-h-[60px] md:min-h-[64px] lg:min-h-[68px] items-center justify-between gap-2 md:gap-4 lg:gap-6">
         <div className="flex items-center gap-2 md:gap-4 xl:gap-5 min-w-0">
@@ -175,50 +178,22 @@ export function Navbar({
             </div>
           )}
 
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden h-9 w-9">
-                <Menu className="h-5 w-5" />
-                <span className="sr-only">Open menu</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-[85vw] max-w-72">
-              <SheetTitle className="text-left mb-4">
-                <BrandLogo />
-              </SheetTitle>
-              <div className="flex flex-col gap-1.5">
-                {navLinks.map((link) => {
-                  const active = pathname.startsWith(link.href);
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setOpen(false)}
-                      className={`min-h-11 flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        active
-                          ? "bg-secondary text-secondary-foreground"
-                          : "hover:bg-muted"
-                      }`}
-                    >
-                      {link.label}
-                    </Link>
-                  );
-                })}
-                {!user && (
-                  <div className="mt-4 flex flex-col gap-2 border-t pt-4">
-                    <Button variant="outline" asChild onClick={() => setOpen(false)} className="h-11">
-                      <Link href="/login">Login</Link>
-                    </Button>
-                    <Button asChild onClick={() => setOpen(false)} className="h-11">
-                      <Link href="/register">Sign Up</Link>
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </SheetContent>
-          </Sheet>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setOpen(true)}
+            className="md:hidden h-10 w-10"
+            aria-label="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
         </div>
       </div>
     </header>
+    <Suspense fallback={null}>
+      <MobileNavDrawer open={open} onOpenChange={setOpen} user={user} />
+      <MobileBottomNav user={user} onOpenMenu={() => setOpen(true)} />
+    </Suspense>
+    </>
   );
 }

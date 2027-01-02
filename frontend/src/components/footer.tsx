@@ -5,7 +5,7 @@ import { FooterNewsletter } from "@/components/footer-newsletter";
 
 export function Footer() {
   return (
-    <footer className="border-t border-border bg-card mt-auto">
+    <footer className="hidden md:block border-t border-border bg-card mt-auto">
       <div className="public-container py-10 md:py-12">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12 lg:gap-10">
           <div className="space-y-4 lg:col-span-4">

@@ -75,8 +75,8 @@ export function DashboardShell({ user }: { user: DashboardUser }) {
         orientation="vertical"
         className="flex flex-col lg:flex-row gap-6 items-start"
       >
-        {/* Role Workspace Sidebar */}
-        <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden lg:sticky lg:top-24">
+        {/* Role Workspace Sidebar (Desktop) */}
+        <aside className="hidden lg:block w-64 shrink-0 rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden lg:sticky lg:top-24">
           <div className="p-4 border-b border-border/80 bg-muted/30">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-xs shrink-0">

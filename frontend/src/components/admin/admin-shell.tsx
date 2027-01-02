@@ -88,14 +88,8 @@ const SUPER_ADMIN_TABS = [
 
 const MOBILE_ADMIN_TABS = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, match: (p: string) => p === "/admin" },
-  {
-    label: "Providers",
-    href: "/admin/providers",
-    icon: Store,
-    match: (p: string) => p.startsWith("/admin/providers") || p.startsWith("/admin/verifications"),
-  },
-  { label: "Services", href: "/admin/services", icon: FileText, match: (p: string) => p.startsWith("/admin/services") },
   { label: "Bookings", href: "/admin/bookings", icon: CalendarCheck, match: (p: string) => p.startsWith("/admin/bookings") },
+  { label: "Services", href: "/admin/services", icon: FileText, match: (p: string) => p.startsWith("/admin/services") },
   {
     label: "Finance",
     href: "/admin/transactions",
@@ -140,6 +134,23 @@ function SidebarContent({
   }, [pathname, visibleGroups]);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(initialOpen);
+  const [sidebarQuery, setSidebarQuery] = useState("");
+
+  const filteredGroups = useMemo(() => {
+    const q = sidebarQuery.trim().toLowerCase();
+    if (!q) return visibleGroups;
+    return visibleGroups
+      .map((g) => ({
+        ...g,
+        items: g.items.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) ||
+            (item.keywords && item.keywords.toLowerCase().includes(q)) ||
+            g.label.toLowerCase().includes(q)
+        ),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [sidebarQuery, visibleGroups]);
 
   function toggleGroup(id: string) {
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -164,10 +175,23 @@ function SidebarContent({
         </Badge>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
-        {visibleGroups.map((group) => {
+      <div className="px-3 pt-3">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <Input
+            value={sidebarQuery}
+            onChange={(e) => setSidebarQuery(e.target.value)}
+            placeholder="Search modules..."
+            aria-label="Search admin menu"
+            className="pl-8 h-8 text-xs rounded-lg bg-muted/40"
+          />
+        </div>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1.5">
+        {filteredGroups.map((group) => {
           const Icon = iconMap[group.iconName];
-          const isOpen = Boolean(openGroups[group.id]);
+          const isOpen = Boolean(sidebarQuery.trim()) || Boolean(openGroups[group.id]);
           const hasActive = group.items.some(
             (item) =>
               pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href))
@@ -392,6 +416,14 @@ export function AdminShell({
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Menu className="h-4 w-4 shrink-0" />
+                <span>Menu</span>
+              </button>
             </div>
           </nav>
         </div>

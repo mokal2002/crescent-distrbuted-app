@@ -14,7 +14,6 @@ import {
   type SsrServiceCardItem,
 } from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
-import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { Footer } from "@/components/footer";
 import { CategoryCarousel } from "@/components/category-carousel";
 import { StitchHomeServiceCard } from "@/components/home/stitch-home-service-card";
@@ -454,10 +453,7 @@ export default async function HomePage({
         </section>
       </main>
 
-      <div className="pb-16 md:pb-0">
-        <Footer />
-      </div>
-      <MobileBottomNav />
+      <Footer />
     </div>
   );
 }

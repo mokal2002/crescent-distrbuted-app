@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Laptop, Wrench } from "lucide-react";
 import { getSsrSessionUser, ssrApiGet } from "@/lib/ssr-api";
 import { Navbar } from "@/components/navbar";
-import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { Footer } from "@/components/footer";
 import { CategoryCard } from "@/components/cards/category-card";
 
@@ -75,10 +74,7 @@ export default async function CategoriesPage() {
           ))}
         </div>
       </main>
-      <div className="pb-16 md:pb-0">
-        <Footer />
-      </div>
-      <MobileBottomNav />
+      <Footer />
     </div>
   );
 }
