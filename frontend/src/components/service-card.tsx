@@ -78,7 +78,7 @@ export function ServiceCard({
   }
 
   return (
-    <Card className="group h-full py-0 gap-0 overflow-hidden rounded-xl sm:rounded-2xl border-border/80 bg-card shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/35 flex flex-col">
+    <Card className="group h-full py-0 gap-0 overflow-hidden rounded-xl sm:rounded-2xl border-border/80 bg-card shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-primary/35 active:scale-[0.99] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 flex flex-col">
       {/* Inset Rounded Image Container */}
       <div className="p-1.5 sm:p-2.5 pb-0 relative">
         <Link
@@ -89,7 +89,7 @@ export function ServiceCard({
             src={coverImage}
             alt={service.title}
             onError={() => setImgError(true)}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:group-hover:scale-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10 pointer-events-none" />
         </Link>

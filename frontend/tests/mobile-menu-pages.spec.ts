@@ -47,7 +47,7 @@ test.describe("Dedicated Mobile Menu Pages — All 5 Roles", () => {
     await loginAs(page, "c1@crescent.test", DEMO_PASS);
     await page.goto("/dashboard?tab=bookings");
 
-    const bottomNav = page.getByTestId("mobile-bottom-nav");
+    const bottomNav = page.getByRole("navigation", { name: "Mobile bottom navigation" });
     await expect(bottomNav).toBeVisible();
     await bottomNav.getByRole("link", { name: "Menu" }).click();
 
@@ -252,7 +252,7 @@ test.describe("Dedicated Mobile Menu Pages — All 5 Roles", () => {
     await loginAs(page, "c1@crescent.test", DEMO_PASS);
     await page.goto("/dashboard");
 
-    await expect(page.locator("aside")).toBeVisible();
-    await expect(page.getByTestId("mobile-bottom-nav")).toBeHidden();
+    await expect(page.getByRole("complementary")).toBeVisible();
+    await expect(page.getByTestId("mobile-bottom-nav").first()).toBeHidden();
   });
 });

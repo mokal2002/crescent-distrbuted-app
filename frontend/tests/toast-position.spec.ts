@@ -70,7 +70,7 @@ test.describe("Toast Notification Position — Bottom Center", () => {
     for (const vp of VIEWPORTS.filter((v) => v.width < 768)) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/menu");
-      const bottomNav = page.getByTestId("mobile-bottom-nav");
+      const bottomNav = page.getByRole("navigation", { name: "Mobile bottom navigation" });
       await expect(bottomNav).toBeVisible();
       const navBox = await bottomNav.boundingBox();
       expect(navBox).not.toBeNull();

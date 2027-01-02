@@ -313,7 +313,21 @@ export function ServicesPanel({ userId, role }: { userId: string; role: string }
           </div>
         )}
         {loading ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">Loading services...</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4" role="status" aria-label="Loading services">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-xl border border-border/80 p-4 space-y-3 animate-pulse motion-reduce:animate-none">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-5 w-40 rounded bg-muted/80" />
+                  <div className="h-5 w-16 rounded-full bg-muted/80" />
+                </div>
+                <div className="h-4 w-28 rounded bg-muted/80" />
+                <div className="flex gap-2 pt-2">
+                  <div className="h-8 w-20 rounded-md bg-muted/80" />
+                  <div className="h-8 w-20 rounded-md bg-muted/80" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : services.length === 0 ? (
           <EmptyStateCard
             icon={<Briefcase className="h-6 w-6" />}

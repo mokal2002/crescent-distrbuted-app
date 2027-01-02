@@ -35,14 +35,16 @@ export function StitchHomeServiceCard({
   return (
     <Link
       href={`/services/${service.slug}`}
-      className="group flex flex-col justify-between rounded-xl border border-border bg-card overflow-hidden transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring h-full"
+      className="group flex flex-col justify-between rounded-xl border border-border bg-card overflow-hidden transition-all duration-200 hover:border-primary hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring h-full"
     >
-      <img
-        src={coverImage}
-        alt={service.title}
-        onError={() => setImgError(true)}
-        className="w-full aspect-[16/10] md:h-40 lg:h-36 md:aspect-auto object-cover"
-      />
+      <div className="overflow-hidden bg-muted">
+        <img
+          src={coverImage}
+          alt={service.title}
+          onError={() => setImgError(true)}
+          className="w-full aspect-[16/10] md:h-40 lg:h-36 md:aspect-auto object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
+        />
+      </div>
 
       <div className="p-2.5 md:p-4 flex-1 flex flex-col justify-between gap-2 md:gap-3">
         <div className="flex flex-col gap-1.5">
