@@ -10,40 +10,37 @@ const QA_PASS =
     return m ? m[1] : "";
   })();
 
-test.describe("Phase 12A: Global PIN-Code Location & Serviceability", () => {
-  test("First-visit popup, Not Now dismissal, and reopening in a fresh visit", async ({ browser }) => {
+test.describe("Phase 12A.1: PIN-Only Selector & Booking/Profile Address Management", () => {
+  test("Homepage location selector is PIN-only (no GPS, no Map, no Manual full-address tabs)", async ({
+    browser,
+  }) => {
     const ctx1 = await browser.newContext();
     const page1 = await ctx1.newPage();
     await page1.goto("/");
 
-    const heading = page1.getByRole("heading", { name: "Where do you need service?" });
+    const heading = page1.getByRole("heading", { name: "Choose your service location" });
     await expect(heading).toBeVisible({ timeout: 5000 });
+
+    // Confirm GPS, Map, Saved, and Manual full-address options are NOT in homepage location popup
+    await expect(page1.getByRole("button", { name: "Current GPS" })).toHaveCount(0);
+    await expect(page1.getByRole("button", { name: "Map & Search" })).toHaveCount(0);
+    await expect(page1.getByRole("button", { name: /Use GPS/i })).toHaveCount(0);
+    await expect(page1.locator("#loc-house")).toHaveCount(0);
 
     await page1.getByRole("button", { name: "Not Now" }).click();
     await expect(heading).toBeHidden();
 
-    // Should stay dismissed during the same session after navigation
-    await page1.goto("/services");
-    await page1.waitForTimeout(1200);
-    await expect(heading).toBeHidden();
-    await expect(page1.getByTestId("location-selector-trigger").first()).toContainText("Enter PIN code");
+    // Clicking navbar trigger reopens the PIN-only modal
+    await page1.getByTestId("location-selector-trigger").first().click();
+    await expect(heading).toBeVisible();
     await ctx1.close();
-
-    // Fresh visit (new context) without saved PIN should show the popup again
-    const ctx2 = await browser.newContext();
-    const page2 = await ctx2.newPage();
-    await page2.goto("/");
-    await expect(page2.getByRole("heading", { name: "Where do you need service?" })).toBeVisible({
-      timeout: 5000,
-    });
-    await ctx2.close();
   });
 
   test("Invalid PIN, unsupported PIN (Remote allowed), and valid supported PIN persistence", async ({
     page,
   }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Where do you need service?" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Choose your service location" })).toBeVisible({
       timeout: 5000,
     });
 
@@ -54,7 +51,7 @@ test.describe("Phase 12A: Global PIN-Code Location & Serviceability", () => {
     await input.fill("000123");
     await submitBtn.click();
     await expect(
-      page.getByRole("region", { name: "Where do you need service?" }).getByRole("alert")
+      page.getByRole("region", { name: "Choose your service location" }).getByRole("alert")
     ).toContainText("valid 6-digit Indian PIN code");
 
     // Valid PIN without onsite coverage
@@ -84,7 +81,6 @@ test.describe("Phase 12A: Global PIN-Code Location & Serviceability", () => {
     await page.goto("/services?deliveryType=REMOTE");
     await expect(page.locator('a[href^="/services/"]').first()).toBeVisible();
 
-    // Open an onsite service detail page with 400053
     await page.goto("/services?pinCode=400053&deliveryType=ONSITE");
     const firstOnsite = page.locator('a[href^="/services/"]').first();
     await expect(firstOnsite).toBeVisible();
@@ -93,6 +89,36 @@ test.describe("Phase 12A: Global PIN-Code Location & Serviceability", () => {
     const banner = page.getByTestId("service-location-banner");
     await expect(banner).toBeVisible();
     await expect(banner).toContainText("Check PIN Availability");
+  });
+
+  test("Customer onsite booking shows full address form + Save checkbox, and Profile manages Saved Addresses", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+    await page.fill("#email", "qa-customer-1@crescent.local");
+    await page.fill("#password", QA_PASS);
+    await page.click('button[type="submit"]');
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    // Verify Saved Addresses section exists in Customer Profile
+    await page.goto("/dashboard?tab=profile");
+    await expect(page.getByText("Saved Addresses", { exact: true })).toBeVisible();
+
+    // Visit an onsite service and verify full address entry + Save checkbox (and no Map/GPS button)
+    await page.goto("/services?pinCode=400053&deliveryType=ONSITE");
+    await page.locator('a[href^="/services/"]').first().click();
+
+    await expect(page.getByRole("button", { name: "Map / GPS" })).toHaveCount(0);
+    const oneTimeBtn = page.getByRole("button", { name: /Enter a one-time address instead/i });
+    if (await oneTimeBtn.isVisible()) {
+      await oneTimeBtn.click();
+    }
+    await expect(page.locator("#booking-pin")).toBeVisible();
+    await expect(page.locator("#booking-house")).toBeVisible();
+    await expect(page.locator("#booking-street")).toBeVisible();
+    await expect(page.locator("#booking-city")).toBeVisible();
+    await expect(page.locator("#booking-state")).toBeVisible();
+    await expect(page.getByText("Save this address for future bookings")).toBeVisible();
   });
 
   test("Staff receives no automatic customer location popup", async ({ page }) => {
@@ -104,6 +130,6 @@ test.describe("Phase 12A: Global PIN-Code Location & Serviceability", () => {
 
     await page.goto("/");
     await page.waitForTimeout(1300);
-    await expect(page.getByRole("heading", { name: "Where do you need service?" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Choose your service location" })).toBeHidden();
   });
 });

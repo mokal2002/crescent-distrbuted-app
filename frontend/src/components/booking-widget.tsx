@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { isValidIndianPinCode } from "@/lib/pincode";
 import { formatCurrency } from "@/lib/format";
 import { formatCustomerAddress } from "@/lib/address";
 import {
@@ -47,7 +49,7 @@ export function BookingWidget({
   isLoggedIn: boolean;
 }) {
   const router = useRouter();
-  const { location: selectedLocation, setPickerOpen } = useLocationContext();
+  const { location: selectedLocation } = useLocationContext();
   const [date, setDate] = useState(() => {
     const tomorrow = new Date(Date.now() + 86_400_000);
     return tomorrow.toISOString().split("T")[0];
@@ -55,6 +57,14 @@ export function BookingWidget({
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[0]);
   const [serviceAddress, setServiceAddress] = useState("");
   const [servicePinCode, setServicePinCode] = useState("");
+  const [addrLabel, setAddrLabel] = useState("Home");
+  const [addrHouse, setAddrHouse] = useState("");
+  const [addrBuilding, setAddrBuilding] = useState("");
+  const [addrStreet, setAddrStreet] = useState("");
+  const [addrLandmark, setAddrLandmark] = useState("");
+  const [addrCity, setAddrCity] = useState("");
+  const [addrState, setAddrState] = useState("");
+  const [saveAddressForFuture, setSaveAddressForFuture] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddressItem[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [useManualAddress, setUseManualAddress] = useState(false);
@@ -176,6 +186,81 @@ export function BookingWidget({
       return;
     }
 
+    const enteringManualOnsite =
+      !isRemote && (useManualAddress || savedAddresses.length === 0);
+
+    let finalSavedAddressId =
+      !isRemote && !useManualAddress && selectedAddressId ? selectedAddressId : undefined;
+    let finalServiceAddress = serviceAddress.trim();
+    const finalPinCode = servicePinCode.trim();
+
+    if (enteringManualOnsite) {
+      if (!isValidIndianPinCode(finalPinCode)) {
+        toast.error("Please enter a valid 6-digit Indian PIN code.");
+        return;
+      }
+      const composed = [
+        addrHouse.trim(),
+        addrBuilding.trim(),
+        addrStreet.trim(),
+        addrLandmark.trim(),
+        addrCity.trim(),
+        addrState.trim(),
+      ]
+        .filter(Boolean)
+        .join(", ");
+      if (composed) {
+        finalServiceAddress = composed;
+      }
+
+      if (saveAddressForFuture) {
+        if (!addrHouse.trim() || !addrStreet.trim() || !addrCity.trim() || !addrState.trim()) {
+          toast.error(
+            "Please complete House/Flat, Street/Area, City, and State to save this address."
+          );
+          return;
+        }
+        const duplicate = savedAddresses.find(
+          (a) =>
+            a.pinCode === finalPinCode &&
+            a.houseNumber.trim().toLowerCase() === addrHouse.trim().toLowerCase() &&
+            a.street.trim().toLowerCase() === addrStreet.trim().toLowerCase()
+        );
+        if (duplicate) {
+          finalSavedAddressId = duplicate.id;
+          finalServiceAddress = formatCustomerAddress(duplicate);
+        } else {
+          const saveRes = await fetch("/api/addresses", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              label: addrLabel || "Home",
+              houseNumber: addrHouse.trim(),
+              building: addrBuilding.trim() || undefined,
+              street: addrStreet.trim(),
+              landmark: addrLandmark.trim() || undefined,
+              city: addrCity.trim(),
+              state: addrState.trim(),
+              country: "India",
+              pinCode: finalPinCode,
+              isDefault: savedAddresses.length === 0,
+            }),
+          });
+          const saveData = await saveRes.json().catch(() => ({}));
+          if (!saveRes.ok || !saveData.address) {
+            toast.error(saveData.error || "Could not save address");
+            return;
+          }
+          const created = saveData.address as SavedAddressItem;
+          setSavedAddresses((prev) => [created, ...prev]);
+          setSelectedAddressId(created.id);
+          setUseManualAddress(false);
+          finalSavedAddressId = created.id;
+          finalServiceAddress = formatCustomerAddress(created);
+        }
+      }
+    }
+
     setLoading(true);
     try {
       const res = await fetch("/api/bookings", {
@@ -186,13 +271,11 @@ export function BookingWidget({
           startDate: date,
           timeSlot,
           ...(priceType === "HOURLY" ? { bookedHours } : {}),
-          ...(!isRemote && !useManualAddress && selectedAddressId
-            ? { savedAddressId: selectedAddressId }
-            : {}),
+          ...(finalSavedAddressId ? { savedAddressId: finalSavedAddressId } : {}),
           ...(!isRemote
             ? {
-                serviceAddress: serviceAddress.trim() || undefined,
-                servicePinCode: servicePinCode.trim() || undefined,
+                serviceAddress: finalServiceAddress || undefined,
+                servicePinCode: finalPinCode || undefined,
               }
             : {}),
           notes,
@@ -471,15 +554,6 @@ export function BookingWidget({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    onClick={() => setPickerOpen(true)}
-                    className="h-7 px-2 text-xs"
-                  >
-                    Map / GPS
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
                     onClick={() => setAddAddressOpen(true)}
                     className="h-7 px-2 text-xs gap-1"
                   >
@@ -548,29 +622,101 @@ export function BookingWidget({
           )}
 
           {(!isLoggedIn || useManualAddress || savedAddresses.length === 0) && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="booking-pin">
-                  Service PIN Code {effectivePinCodes.length > 0 ? "*" : "(Optional)"}
-                </Label>
-                <Input
-                  id="booking-pin"
-                  placeholder="6-digit Indian PIN"
-                  maxLength={6}
-                  required={effectivePinCodes.length > 0}
-                  value={servicePinCode}
-                  onChange={(e) => setServicePinCode(e.target.value)}
-                />
+            <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-pin">
+                    Service PIN Code {effectivePinCodes.length > 0 ? "*" : "(Optional)"}
+                  </Label>
+                  <Input
+                    id="booking-pin"
+                    inputMode="numeric"
+                    className="font-mono"
+                    placeholder="6-digit Indian PIN"
+                    maxLength={6}
+                    required={effectivePinCodes.length > 0}
+                    value={servicePinCode}
+                    onChange={(e) => setServicePinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-addr-label">Address Label</Label>
+                  <select
+                    id="booking-addr-label"
+                    value={addrLabel}
+                    onChange={(e) => setAddrLabel(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-border bg-background px-3 py-1 text-sm"
+                  >
+                    <option value="Home">Home</option>
+                    <option value="Work">Work</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-house">House / Flat No.</Label>
+                  <Input
+                    id="booking-house"
+                    placeholder="e.g. B-402"
+                    value={addrHouse}
+                    onChange={(e) => setAddrHouse(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-building">Building / Society</Label>
+                  <Input
+                    id="booking-building"
+                    placeholder="Optional"
+                    value={addrBuilding}
+                    onChange={(e) => setAddrBuilding(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="booking-street">Street / Area / Locality</Label>
+                  <Input
+                    id="booking-street"
+                    placeholder="e.g. Link Road, Andheri West"
+                    value={addrStreet}
+                    onChange={(e) => setAddrStreet(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-landmark">Landmark</Label>
+                  <Input
+                    id="booking-landmark"
+                    placeholder="Near..."
+                    value={addrLandmark}
+                    onChange={(e) => setAddrLandmark(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-city">City</Label>
+                  <Input
+                    id="booking-city"
+                    placeholder="e.g. Mumbai"
+                    value={addrCity}
+                    onChange={(e) => setAddrCity(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="booking-state">State</Label>
+                  <Input
+                    id="booking-state"
+                    placeholder="e.g. Maharashtra"
+                    value={addrState}
+                    onChange={(e) => setAddrState(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="booking-addr">Service Address</Label>
-                <Input
-                  id="booking-addr"
-                  placeholder="Flat / Street / Landmark"
-                  value={serviceAddress}
-                  onChange={(e) => setServiceAddress(e.target.value)}
-                />
-              </div>
+              {isLoggedIn && (
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer pt-1">
+                  <Checkbox
+                    id="booking-save-address"
+                    checked={saveAddressForFuture}
+                    onCheckedChange={(v) => setSaveAddressForFuture(Boolean(v))}
+                  />
+                  <span>Save this address for future bookings</span>
+                </label>
+              )}
             </div>
           )}
 

@@ -6,7 +6,6 @@ import { ChevronDown, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SavedAddressItem } from "@/components/dashboard/saved-addresses-panel";
 import { useLocationContext } from "./location-context";
-import { LocationPickerDialog } from "./location-picker-dialog";
 import { FirstVisitPinModal } from "./first-visit-pin-modal";
 
 export function LocationSelector({
@@ -21,8 +20,6 @@ export function LocationSelector({
     location,
     hydrated,
     setLocation,
-    pickerOpen,
-    setPickerOpen,
     firstVisitOpen,
     setFirstVisitOpen,
     isPromptDismissedInSession,
@@ -50,7 +47,6 @@ export function LocationSelector({
             city: def.city,
             state: def.state,
             label: def.label || `${def.city} - ${def.pinCode}`,
-            addressId: def.id,
             source: "saved",
           });
         }
@@ -63,7 +59,7 @@ export function LocationSelector({
 
   useEffect(() => {
     if (!hydrated || pathname !== "/") return;
-    if (location || pickerOpen || isNonCustomerDashboardRole || isPromptDismissedInSession()) {
+    if (location || firstVisitOpen || isNonCustomerDashboardRole || isPromptDismissedInSession()) {
       return;
     }
     autoPromptTimerRef.current = setTimeout(() => {
@@ -78,7 +74,7 @@ export function LocationSelector({
     hydrated,
     pathname,
     location,
-    pickerOpen,
+    firstVisitOpen,
     isNonCustomerDashboardRole,
     isPromptDismissedInSession,
     setFirstVisitOpen,
@@ -99,8 +95,7 @@ export function LocationSelector({
           if (autoPromptTimerRef.current) {
             clearTimeout(autoPromptTimerRef.current);
           }
-          setFirstVisitOpen(false);
-          setPickerOpen(true);
+          setFirstVisitOpen(true);
         }}
         className="h-10 rounded-full border-border bg-muted/50 hover:bg-muted gap-1 sm:gap-1.5 text-left px-1.5 min-[360px]:px-2.5 sm:px-3 max-w-[56px] min-[360px]:max-w-[92px] min-[390px]:max-w-[112px] sm:max-w-[140px] md:max-w-[110px] lg:max-w-[180px]"
       >
@@ -136,13 +131,6 @@ export function LocationSelector({
       <FirstVisitPinModal
         open={firstVisitOpen}
         onOpenChange={setFirstVisitOpen}
-        onOpenFullPicker={() => setPickerOpen(true)}
-      />
-
-      <LocationPickerDialog
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        isLoggedIn={isLoggedIn}
       />
     </>
   );

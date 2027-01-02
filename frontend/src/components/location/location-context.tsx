@@ -15,8 +15,6 @@ interface LocationContextValue {
   hydrated: boolean;
   setLocation: (loc: SelectedLocation, options?: { refresh?: boolean }) => void;
   clearLocation: () => void;
-  pickerOpen: boolean;
-  setPickerOpen: (open: boolean) => void;
   firstVisitOpen: boolean;
   setFirstVisitOpen: (open: boolean) => void;
   dismissFirstVisitPrompt: () => void;
@@ -29,7 +27,6 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [location, setLocationState] = useState<SelectedLocation | null>(null);
   const [hydrated, setHydrated] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [firstVisitOpen, setFirstVisitOpen] = useState(false);
 
   useEffect(() => {
@@ -84,8 +81,6 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
         hydrated,
         setLocation,
         clearLocation,
-        pickerOpen,
-        setPickerOpen,
         firstVisitOpen,
         setFirstVisitOpen,
         dismissFirstVisitPrompt,
